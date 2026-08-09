@@ -2,8 +2,6 @@ package com.cleannrooster.divineencounters;
 
 import com.cleannrooster.divineencounters.combat.DivineAttacks;
 import com.cleannrooster.divineencounters.config.DivineConfig;
-import com.cleannrooster.divineencounters.content.malice.entity.VisageOfMaliceEntity;
-import com.cleannrooster.divineencounters.content.visage.entity.VisageOfWarEntity;
 import com.cleannrooster.divineencounters.combat.net.AttackNetwork;
 import com.cleannrooster.divineencounters.encounter.EncounterManager;
 import com.cleannrooster.divineencounters.omen.DivineOmens;
@@ -11,6 +9,7 @@ import com.cleannrooster.divineencounters.omen.OmenCommand;
 import com.cleannrooster.divineencounters.omen.OmenDrops;
 import com.cleannrooster.divineencounters.omen.OmenWatcher;
 import com.cleannrooster.divineencounters.shrine.ShrineInteraction;
+import dev.architectury.event.events.common.LifecycleEvent;
 import com.cleannrooster.divineencounters.registry.ModCreativeTabs;
 import com.cleannrooster.divineencounters.registry.ModEntities;
 import com.cleannrooster.divineencounters.registry.ModItems;
@@ -67,21 +66,18 @@ public final class DivineEncounters {
         // Lodestone + lectern shrines: an empty-handed click on the base submits the prayer above.
         ShrineInteraction.register();
 
-        // Build the attribute suppliers once, purely so every configurable key has declared itself
-        // before the file is written.
+        // Write the config back once everything has had a chance to declare itself.
         //
-        // The two loaders build these at different times — Fabric immediately after this method
-        // returns, NeoForge from a mod-bus event much later — so neither is a point at which the
-        // config could harvest them. Doing it here is the only moment both have in common, and the
-        // builders are cheap and side-effect-free apart from the declarations themselves. Without
-        // this, a freshly generated config would list the attack damages and no boss attributes.
-        VisageOfWarEntity.createAttributes();
-        VisageOfMaliceEntity.createAttributes();
-
-        // Write the file back now that every attack and attribute has announced itself, so the
-        // config on disk always lists everything that can be changed — including keys added by an
-        // update to a config written for an older version.
-        DivineConfig.save();
+        // Deferred to server start rather than done here, and that is not a stylistic choice. The
+        // file should list the boss attributes, which means something has to have called
+        // `createAttributes()` first — and the obvious fix, calling it from this method, throws on
+        // NeoForge: common init runs in the mod constructor, well before the attribute registry is
+        // bound, so touching `LivingEntity.createLivingAttributes()` there dies on NeoForge's own
+        // `neoforge:swim_speed`. The two loaders build attributes at their own correct moments
+        // (Fabric right after this returns, NeoForge from a mod-bus event) and both are comfortably
+        // before a server exists, so this is the first point at which the full picture is available
+        // and it is safe to ask for it.
+        LifecycleEvent.SERVER_BEFORE_START.register(server -> DivineConfig.save());
 
         LOGGER.info("Divine Encounters common init complete.");
     }

@@ -191,27 +191,42 @@ class Builder:
 # A ring of black roots and antler ribs that curls inward overhead. Porous by intent — the player
 # must see fragments of forest through it — but every *ring* is continuous. Gaps between ribs are
 # design; gaps within a ring were the bug.
+# How far the wall continues below the arena floor.
+#
+# Templates are placed from a flat origin onto ground that is not flat. The site rules allow several
+# blocks of relief precisely so an arena can be raised somewhere real, which means the wall's base
+# sits above the dips — and a two-block seal leaves a crawlspace under it wherever the ground falls
+# away. That is not a subtle exploit: it is a hole you can walk through, and it makes the cage a
+# suggestion.
+#
+# The skirt is buried, not visible. Every block of it is captured before it is overwritten and put
+# back on retraction, exactly like the rest, so digging the foundation in costs the world nothing.
+SKIRT = 5
+
+
 def build_cage():
     import math
     radius = 15
-    height = 13
+    height = 13 + SKIRT
     size = (radius * 2 + 1, height, radius * 2 + 1)
     b = Builder(size)
     cx = cz = radius
 
-    # Ground seal: two continuous rings, two blocks tall. This is what actually stops the player
-    # walking out, so it is the one part with no gaps at all.
-    for y in (0, 1):
+    # Ground seal: two continuous rings, running from the base of the skirt to two blocks above
+    # the floor. This is what actually stops the player walking out, so it is the one part with no
+    # gaps at all — vertically as well as around.
+    for y in range(0, SKIRT + 2):
         b.ring(cx, cz, y, radius - 0.5, "minecraft:mangrove_roots")
         b.ring(cx, cz, y, radius - 1.5, "minecraft:mangrove_roots")
 
     # Vertical ribs, leaning inward as they rise so the cage closes overhead.
     ribs = 16
     rib_top = height - 3
+    floor = SKIRT
     for i in range(ribs):
         angle = (2 * math.pi * i) / ribs
-        for y in range(2, rib_top):
-            lean = ((y - 2) / max(1, rib_top - 2)) ** 2 * 4.0
+        for y in range(floor + 2, rib_top):
+            lean = ((y - floor - 2) / max(1, rib_top - floor - 2)) ** 2 * 4.0
             r = radius - 0.5 - lean
             x = cx + int(round(math.cos(angle) * r))
             z = cz + int(round(math.sin(angle) * r))
@@ -260,7 +275,8 @@ def build_cage():
         b.marker(cx + int(round(math.cos(angle) * r)), 1,
                  cz + int(round(math.sin(angle) * r)), "echo_%d" % idx)
 
-    verify_ring_continuity(b, cx, cz, [0, 1], radius, "malice_cage ground seal")
+    verify_ring_continuity(b, cx, cz, list(range(0, SKIRT + 2)), radius,
+                           "malice_cage ground seal + skirt")
     b.save(os.path.join(OUT_DIR, "malice_cage.nbt"))
 
 
@@ -270,24 +286,26 @@ def build_cage():
 def build_tower():
     import math
     radius = 21
-    height = 18
+    height = 18 + SKIRT
     size = (radius * 2 + 1, height, radius * 2 + 1)
     b = Builder(size)
     cx = cz = radius
 
-    # Raised platform edge, leaving the middle as natural ground.
-    for y in (0, 1):
+    # Raised platform edge, carried down through the skirt so there is no crawlspace beneath it
+    # wherever the ground falls away from the placement origin.
+    for y in range(0, SKIRT + 2):
         b.ring(cx, cz, y, radius - 1, "minecraft:polished_diorite")
         b.ring(cx, cz, y, radius - 2, "minecraft:polished_diorite")
 
     pillars = 12
     pillar_r = radius - 2
     crown = height - 3
+    floor = SKIRT
     for i in range(pillars):
         angle = (2 * math.pi * i) / pillars
         x = cx + int(round(math.cos(angle) * pillar_r))
         z = cz + int(round(math.sin(angle) * pillar_r))
-        for y in range(2, crown):
+        for y in range(floor + 2, crown):
             b.put(x, y, z, "minecraft:quartz_pillar", {"axis": "y"})
         b.put(x, crown, z, "minecraft:chiseled_quartz_block")
 
@@ -296,14 +314,15 @@ def build_tower():
     b.ring(cx, cz, crown + 1, pillar_r, "minecraft:smooth_quartz")
     b.ring(cx, cz, crown + 2, pillar_r - 1, "minecraft:smooth_quartz")
 
-    b.marker(cx, 2, cz, "arena_centre")
-    b.marker(cx, 2, cz - 6, "boss_spawn")
+    b.marker(cx, SKIRT + 2, cz, "arena_centre")
+    b.marker(cx, SKIRT + 2, cz - 6, "boss_spawn")
     for idx, angle_deg in enumerate((0, 90, 180, 270)):
         angle = math.radians(angle_deg)
         b.marker(cx + int(round(math.cos(angle) * (radius - 4))), 2,
                  cz + int(round(math.sin(angle) * (radius - 4))), "echo_%d" % idx)
 
-    verify_ring_continuity(b, cx, cz, [0, 1], radius, "war_tower platform edge")
+    verify_ring_continuity(b, cx, cz, list(range(0, SKIRT + 2)), radius,
+                           "war_tower platform edge + skirt")
     b.save(os.path.join(OUT_DIR, "war_tower.nbt"))
 
 
