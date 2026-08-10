@@ -1,6 +1,6 @@
-[21:43:16] [main/INFO]: [STDOUT]: ok:   every referenced sound exists in the vanilla registry
-[21:43:16] [main/INFO]: [STDOUT]: ok:   every sound event has a translated subtitle
-[21:43:16] [main/INFO]: [STDOUT]: ok:   every event varies between at least two sources
-[21:43:16] [main/INFO]: [STDOUT]: ok:   every sounds.json event is registered in ModSounds
-[21:43:16] [main/INFO]: [STDOUT]: ok:   every registered sound has a sounds.json entry
-[21:43:16] [main/INFO]: [STDOUT]: ALL SOUND CHECKS PASSED
+[06:28:10] [main/INFO]: [STDOUT]: ok:   every referenced sound exists in the vanilla registry
+[06:28:10] [main/INFO]: [STDOUT]: ok:   every sound event has a translated subtitle
+[06:28:10] [main/INFO]: [STDOUT]: ok:   every event varies between at least two sources
+[06:28:10] [main/INFO]: [STDOUT]: ok:   every sounds.json event is registered in ModSounds
+[06:28:10] [main/INFO]: [STDOUT]: ok:   every registered sound has a sounds.json entry
+[06:28:10] [main/INFO]: [STDOUT]: ALL SOUND CHECKS PASSED

@@ -36,6 +36,7 @@ public final class ManifestationCheck {
         checkStaged();
         checkDegenerateInputs();
         checkPersistenceModes();
+        checkArenaSkirts();
 
         System.out.println(failures == 0
                 ? "ALL MANIFESTATION CHECKS PASSED" : failures + " CHECK(S) FAILED");
@@ -213,6 +214,93 @@ public final class ManifestationCheck {
             total += Math.sqrt(dx * dx + dz * dz);
         }
         return total / Math.max(1, batch.size());
+    }
+
+    /// The buried part of each arena template must match the depth the placement code sinks it by.
+    ///
+    /// Two numbers describe the same layers in different languages: `SKIRT` in
+    /// `tools/gen_arena_templates.py`, which decides how much wall is built below the floor, and
+    /// `ArenaDefinition`'s skirt depth, which decides how far the template is lowered when placed.
+    /// If they drift nothing errors — the arena simply materialises at the wrong height, either
+    /// floating with a gap beneath the wall (the exact bug the skirt was added to fix) or sunk with
+    /// its floor underground.
+    ///
+    /// Both the constants and the shipped templates are checked, because either can move alone: an
+    /// edited constant without a regenerated template is as broken as the reverse.
+    private static void checkArenaSkirts() {
+        var generator = readText(java.nio.file.Path.of("..", "tools", "gen_arena_templates.py"));
+        var definition = readText(java.nio.file.Path.of("src", "main", "java", "com", "cleannrooster",
+                "divineencounters", "encounter", "ArenaDefinition.java"));
+        if (generator == null || definition == null) {
+            expect("skirt sources are readable", false);
+            return;
+        }
+
+        var generatorSkirt = findInt(generator, "SKIRT = (\\d+)");
+        var placementSkirt = findInt(definition, "DEFAULT_SKIRT = (\\d+)");
+        System.out.printf("skirt: generator %d, placement %d%n", generatorSkirt, placementSkirt);
+
+        expect("the generator declares a skirt", generatorSkirt > 0);
+        expect("the template skirt and the placement offset agree",
+                generatorSkirt == placementSkirt);
+        expect("the skirt buries at least 4 blocks of wall", generatorSkirt >= 4);
+
+        for (var template : java.util.List.of("malice_cage", "war_tower")) {
+            checkTemplateReachesDown(template, generatorSkirt);
+        }
+    }
+
+    /// The shipped template must actually contain wall at every buried level.
+    ///
+    /// Reading the file rather than trusting the generator's own verification, because the file is
+    /// what ships and the two can diverge the moment somebody edits a template with a structure
+    /// block — which the arenas are explicitly meant to support.
+    private static void checkTemplateReachesDown(String template, int skirt) {
+        var stream = ManifestationCheck.class.getResourceAsStream(
+                "/data/divine_encounters/structure/" + template + ".nbt");
+        if (stream == null) {
+            expect("template is present: " + template, false);
+            return;
+        }
+        try (stream) {
+            var root = net.minecraft.nbt.NbtIo.readCompressed(
+                    stream, net.minecraft.nbt.NbtAccounter.unlimitedHeap());
+            var blocks = root.getList("blocks", net.minecraft.nbt.Tag.TAG_COMPOUND);
+
+            var perLevel = new int[skirt + 2];
+            for (var i = 0; i < blocks.size(); i++) {
+                var pos = blocks.getCompound(i).getList("pos", net.minecraft.nbt.Tag.TAG_INT);
+                var y = pos.getInt(1);
+                if (y >= 0 && y < perLevel.length) {
+                    perLevel[y]++;
+                }
+            }
+
+            var thinnest = Integer.MAX_VALUE;
+            for (var count : perLevel) {
+                thinnest = Math.min(thinnest, count);
+            }
+            System.out.printf("%s: %d buried levels, thinnest has %d blocks%n",
+                    template, perLevel.length, thinnest);
+            // A ring of this radius is upwards of a hundred blocks; anything sparse means a level
+            // was skipped rather than sealed.
+            expect(template + " seals every buried level", thinnest >= 60);
+        } catch (Exception exception) {
+            expect(template + " template reads (" + exception.getMessage() + ")", false);
+        }
+    }
+
+    private static @org.jetbrains.annotations.Nullable String readText(java.nio.file.Path path) {
+        try {
+            return java.nio.file.Files.readString(path, java.nio.charset.StandardCharsets.UTF_8);
+        } catch (Exception exception) {
+            return null;
+        }
+    }
+
+    private static int findInt(String source, String pattern) {
+        var matcher = java.util.regex.Pattern.compile(pattern).matcher(source);
+        return matcher.find() ? Integer.parseInt(matcher.group(1)) : -1;
     }
 
     private static void expect(String what, boolean condition) {

@@ -253,13 +253,14 @@ def build_cage():
             b.spoke(cx, cz, height - 1, angle, inner_r, 1.0, "minecraft:mangrove_roots")
 
     # --- authored markers ---
-    b.marker(cx, 1, cz, "arena_centre")
-    b.marker(cx + 3, 1, cz + 3, "boss_spawn")
+    # One below the floor, deliberately: this is where an unresolved Malice is parked.
+    b.marker(cx, SKIRT + 1, cz, "arena_centre")
+    b.marker(cx + 3, SKIRT + 1, cz + 3, "boss_spawn")
     # Staging: roots, ribs, upper walls, canopy. Nearest-marker assignment means these four
     # positions choreograph the whole assembly.
     b.marker(cx, 0, cz + radius - 3, "stage_0_roots")
-    b.marker(cx + radius - 3, 4, cz, "stage_1_ribs")
-    b.marker(cx - radius + 3, 8, cz, "stage_2_walls")
+    b.marker(cx + radius - 3, SKIRT + 4, cz, "stage_1_ribs")
+    b.marker(cx - radius + 3, SKIRT + 8, cz, "stage_2_walls")
     b.marker(cx, height - 1, cz, "stage_3_canopy")
 
     for idx, angle_deg in enumerate((45, 135, 225, 315)):
@@ -270,9 +271,9 @@ def build_cage():
     for idx, angle_deg in enumerate((0, 90, 180, 270)):
         angle = math.radians(angle_deg)
         r = radius - 3
-        b.marker(cx + int(round(math.cos(angle) * r)), 2,
+        b.marker(cx + int(round(math.cos(angle) * r)), SKIRT + 2,
                  cz + int(round(math.sin(angle) * r)), "hazard_%d" % idx)
-        b.marker(cx + int(round(math.cos(angle) * r)), 1,
+        b.marker(cx + int(round(math.cos(angle) * r)), SKIRT + 1,
                  cz + int(round(math.sin(angle) * r)), "echo_%d" % idx)
 
     verify_ring_continuity(b, cx, cz, list(range(0, SKIRT + 2)), radius,
@@ -318,7 +319,7 @@ def build_tower():
     b.marker(cx, SKIRT + 2, cz - 6, "boss_spawn")
     for idx, angle_deg in enumerate((0, 90, 180, 270)):
         angle = math.radians(angle_deg)
-        b.marker(cx + int(round(math.cos(angle) * (radius - 4))), 2,
+        b.marker(cx + int(round(math.cos(angle) * (radius - 4))), SKIRT + 2,
                  cz + int(round(math.sin(angle) * (radius - 4))), "echo_%d" % idx)
 
     verify_ring_continuity(b, cx, cz, list(range(0, SKIRT + 2)), radius,

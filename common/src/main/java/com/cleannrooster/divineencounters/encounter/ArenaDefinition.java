@@ -25,6 +25,7 @@ import java.util.function.Supplier;
 /// @param warningTicks how long the player gets between conditions being met and the arena
 ///                     committing — the beat in which they can still walk away
 /// @param effects      per-batch presentation, so emergence follows the region actually appearing
+/// @param skirtDepth   how many layers of the template sit *below* the surface it is placed on
 public record ArenaDefinition(
         ResourceLocation id,
         ResourceLocation templateId,
@@ -34,8 +35,21 @@ public record ArenaDefinition(
         PersistenceMode persistence,
         Supplier<EntityType<? extends Mob>> boss,
         int warningTicks,
-        ManifestationEffects effects
+        ManifestationEffects effects,
+        int skirtDepth
 ) {
+    /// Templates whose walls continue below the floor. See the `SKIRT` constant in
+    /// `tools/gen_arena_templates.py` — both numbers describe the same layers and must agree, or the
+    /// arena is placed at the wrong height.
+    private static final int DEFAULT_SKIRT = 5;
+
+    public ArenaDefinition(ResourceLocation id, ResourceLocation templateId, ManifestationOrder order,
+                           int batchCount, int tickInterval, PersistenceMode persistence,
+                           Supplier<EntityType<? extends Mob>> boss, int warningTicks,
+                           ManifestationEffects effects) {
+        this(id, templateId, order, batchCount, tickInterval, persistence, boss, warningTicks,
+                effects, DEFAULT_SKIRT);
+    }
     public static Builder builder(ResourceLocation id, ResourceLocation templateId) {
         return new Builder(id, templateId);
     }

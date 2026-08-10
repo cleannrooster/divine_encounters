@@ -44,11 +44,17 @@ public final class EncounterManager {
                     definition.id(), definition.templateId());
             return null;
         }
+        // Sink the template so its skirt is buried and its floor lands on the surface the caller
+        // meant. Done here rather than at each call site because there are several — the omen
+        // watcher, the debug command — and an arena placed five blocks high by one of them would
+        // look like a bug in the template rather than in the caller.
+        var placement = origin.below(definition.skirtDepth());
+
         var data = EncounterSavedData.get(level);
-        if (data.hasEncounterNear(origin, MIN_SEPARATION)) {
+        if (data.hasEncounterNear(placement, MIN_SEPARATION)) {
             return null;
         }
-        var encounter = new ArenaEncounter(definition, origin);
+        var encounter = new ArenaEncounter(definition, placement);
         data.add(encounter);
         return encounter;
     }
