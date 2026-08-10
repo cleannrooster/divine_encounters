@@ -94,7 +94,7 @@ public final class VisageAttacks {
                     .range(5.6).innerRadius(0.8)
                     .width(1.8).verticalExtent(1.9)
                     .origin(0.4, 0.3, 1.05)
-                    .damage(DivineConfig.damage("lance_thrust", 7.0f)).knockback(0.35, 0.05)
+                    .damage(DivineConfig.damagePercent("lance_thrust", 87.5f)).knockback(0.35, 0.05)
                     // 13 ticks = 0.65s telegraph (was 10). Slower to read, same reach.
                     .timing(13, 5, 11)
                     .advance(1.0)
@@ -114,7 +114,7 @@ public final class VisageAttacks {
                     .range(3.9).innerRadius(0.9)
                     .verticalExtent(2.4)
                     .origin(0.2, 0.35, 1.1)
-                    .damage(DivineConfig.damage("wing_sweep", 6.5f)).knockback(0.45, 0.1)
+                    .damage(DivineConfig.damagePercent("wing_sweep", 81.25f)).knockback(0.45, 0.1)
                     // 9/7/10 (was 7/5/8): a visible wind-back and a slower blade.
                     .timing(9, 7, 10)
                     .advance(0.35)
@@ -135,7 +135,7 @@ public final class VisageAttacks {
                     .range(4.2).innerRadius(0.7)
                     .verticalExtent(2.0)
                     .origin(0.3, 0.35, 1.5)
-                    .damage(DivineConfig.damage("descending_cut", 10.0f)).knockback(0.6, 0.28)
+                    .damage(DivineConfig.damagePercent("descending_cut", 125.0f)).knockback(0.6, 0.28)
                     // 17/7/14 (was 13/5/12).
                     .timing(17, 7, 14)
                     .lift(0.9)
@@ -156,7 +156,7 @@ public final class VisageAttacks {
                     .range(2.4).innerRadius(0.0)
                     .verticalExtent(2.4)
                     .origin(0.0, 0.0, 1.0)
-                    .damage(DivineConfig.damage("pressing_advance", 3.0f)).knockback(0.95, 0.32)
+                    .damage(DivineConfig.damagePercent("pressing_advance", 37.5f)).knockback(0.95, 0.32)
                     // Kept fast on purpose: this is a reactive poke, not a telegraphed commitment.
                     .timing(6, 3, 7)
                     .advance(0.4)
@@ -182,7 +182,7 @@ public final class VisageAttacks {
                     .range(11.0).innerRadius(1.0)
                     .width(5.0).verticalExtent(2.6)
                     .origin(0.0, 0.0, 1.4)
-                    .damage(DivineConfig.damage("heavens_divide", 20.0f)).knockback(1.1, 0.35).armorPierce(0.35f)
+                    .damage(DivineConfig.damagePercent("heavens_divide", 250.0f)).knockback(1.1, 0.35).armorPierce(0.35f)
                     // 27 ticks = 1.35s telegraph (was 22). The single most readable moment in the fight.
                     .timing(27, 8, 24)
                     .lift(0.6)
@@ -203,7 +203,7 @@ public final class VisageAttacks {
                     .range(5.0).innerRadius(0.0)
                     .width(2.4).verticalExtent(2.8)
                     .origin(0.0, 0.0, 1.0)
-                    .damage(DivineConfig.damage("valkyries_passage", 13.0f)).knockback(0.8, 0.3)
+                    .damage(DivineConfig.damagePercent("valkyries_passage", 162.5f)).knockback(0.8, 0.3)
                     // 15/16/17 (was 12/16/14): a longer, clearer commit before the rush.
                     .timing(15, 16, 17)
                     .tracking(TrackingMode.MINIMAL, TrackingMode.LOCKED)
@@ -222,7 +222,7 @@ public final class VisageAttacks {
                     .range(5.6).innerRadius(0.8)
                     .verticalExtent(3.0)
                     .origin(0.0, 0.35, 1.1)
-                    .damage(DivineConfig.damage("sundering_sweep", 15.0f)).knockback(1.0, 0.25)
+                    .damage(DivineConfig.damagePercent("sundering_sweep", 187.5f)).knockback(1.0, 0.25)
                     // 25/10/19 (was 20/8/16).
                     .timing(25, 10, 19)
                     .advance(0.6)
@@ -239,7 +239,7 @@ public final class VisageAttacks {
             DirectionalAttack.builder(DivineEncounters.id("judgment_fall_impact"), AttackShape.RADIAL_IMPACT)
                     .swing(SwingPath.fixedSpan(360.0f))
                     .range(3.0).innerRadius(0.0)
-                    .damage(DivineConfig.damage("judgment_fall_impact", 16.0f)).knockback(1.2, 0.45)
+                    .damage(DivineConfig.damagePercent("judgment_fall_impact", 200.0f)).knockback(1.2, 0.45)
                     .origin(0.0, 0.0, 0.4)
                     .timing(0, 3, 12)
                     .tracking(TrackingMode.LOCKED, TrackingMode.LOCKED)
@@ -264,7 +264,7 @@ public final class VisageAttacks {
                     .range(6.0).innerRadius(0.0)
                     .width(2.6).verticalExtent(3.0)
                     .origin(0.0, 0.0, 1.0)
-                    .damage(DivineConfig.damage("transition_pass", 11.0f)).knockback(0.7, 0.35)
+                    .damage(DivineConfig.damagePercent("transition_pass", 137.5f)).knockback(0.7, 0.35)
                     .timing(12, 14, 2)
                     .tracking(TrackingMode.LOCKED, TrackingMode.LOCKED)
                     .animation(VisageOfWarEntity.ANIM_CHARGE)

@@ -1,6 +1,7 @@
 package com.cleannrooster.divineencounters.config;
 
 import com.cleannrooster.divineencounters.DivineEncounters;
+import com.cleannrooster.divineencounters.combat.AttackDamageScaling;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -16,8 +17,8 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/// The numbers a server owner is allowed to change: every attack's damage, and each boss's basic
-/// attributes.
+/// The numbers a server owner is allowed to change: every attack's damage percentage, and each
+/// boss's basic attributes.
 ///
 /// Scope is deliberately the same as the player-facing guide. If a figure is quoted to players it can
 /// be retuned; everything else — timings, geometry, the observation angles, the presence rules — stays
@@ -44,15 +45,30 @@ public final class DivineConfig {
     private static final String FILE_NAME = DivineEncounters.MOD_ID + ".json";
 
     private static final String README =
-            "Damage and boss attributes for Divine Encounters. Changes require a game restart. "
-            + "Missing entries fall back to the shipped defaults. Delete this file to regenerate it.";
+            "Ability damage percentages and boss attributes for Divine Encounters. 100% ability "
+            + "damage equals the attacker's current attack_damage attribute. Changes require a game "
+            + "restart. Missing entries fall back to the shipped defaults. Delete this file to "
+            + "regenerate it.";
 
-    /// Authored damage per attack, keyed by the attack's path (its id without the namespace).
+    /// Marker written into every config saved since damage became a percentage.
+    ///
+    /// Its absence is what identifies a file written when the `attacks` section held flat damage,
+    /// which is the only way to tell the two apart — `7.0` is a plausible value under either
+    /// reading, so without this a pre-existing config would silently reinterpret 7 damage as 7% of
+    /// attack damage and quietly defang the boss.
+    private static final String ATTACK_DAMAGE_UNITS = "_attack_damage_units";
+    private static final String PERCENT_UNITS = "percent_of_attack_damage";
+    /// Both bosses shipped with 8 attack damage when the config stored flat values. Converting old
+    /// entries through that baseline preserves whatever balance an owner had chosen.
+    private static final double LEGACY_BASE_ATTACK_DAMAGE = 8.0;
+
+    /// Authored damage percentage per attack, keyed by the attack's path (its id without the
+    /// namespace).
     ///
     /// Populated by the attack definitions themselves as they are built, so this map cannot drift
     /// out of step with the moveset: an attack that exists has an entry, and one that does not,
     /// does not.
-    private static final Map<String, Double> attackDamage = new LinkedHashMap<>();
+    private static final Map<String, Double> attackDamagePercent = new LinkedHashMap<>();
     private static final Map<String, Map<String, Double>> bossAttributes = new LinkedHashMap<>();
     /// Free-form sections: section name -> key -> authored value. Booleans are stored alongside
     /// numbers rather than in a second map, because a config with two parallel type registries is a
@@ -67,13 +83,32 @@ public final class DivineConfig {
 
     // --- lookup ------------------------------------------------------------------------------------
 
-    /// Damage for an attack, from config if present.
+    /// Damage percentage for an attack, from config if present. 100 is one current attack-damage
+    /// attribute.
     ///
     /// Called from the attack definitions at construction, which is what keeps the default recorded
     /// here identical to the authored value by definition rather than by discipline.
-    public static float damage(String attackPath, float authored) {
-        attackDamage.put(attackPath, (double) authored);
-        return (float) read("attacks", attackPath, authored);
+    ///
+    /// A config written before this changed is migrated through the bosses' former shared base of 8,
+    /// so an owner who had tuned an attack keeps the damage they tuned it to.
+    public static float damagePercent(String attackPath, float authored) {
+        attackDamagePercent.put(attackPath, (double) authored);
+        var configured = read("attacks", attackPath, authored);
+        if (isLegacyAttackConfig() && hasConfiguredAttack(attackPath)) {
+            configured = AttackDamageScaling.percentFromLegacyFlat(
+                    configured, LEGACY_BASE_ATTACK_DAMAGE);
+        }
+        return (float) configured;
+    }
+
+    private static boolean isLegacyAttackConfig() {
+        return loaded.has("attacks") && loaded.get("attacks").isJsonObject()
+                && !loaded.has(ATTACK_DAMAGE_UNITS);
+    }
+
+    private static boolean hasConfiguredAttack(String attackPath) {
+        var attacks = resolve("attacks");
+        return attacks != null && attacks.has(attackPath);
     }
 
     /// A boss attribute, from config if present.
@@ -133,7 +168,7 @@ public final class DivineConfig {
 
     // --- lifecycle ---------------------------------------------------------------------------------
 
-    /// Read the config file. Must run before anything that calls {@link #damage} or
+    /// Read the config file. Must run before anything that calls {@link #damagePercent} or
     /// {@link #attribute} — in practice, first thing in mod init.
     public static void load() {
         if (initialised) {
@@ -173,6 +208,7 @@ public final class DivineConfig {
 
         var root = new JsonObject();
         root.addProperty("_readme", README);
+        root.addProperty(ATTACK_DAMAGE_UNITS, PERCENT_UNITS);
 
         var bosses = new JsonObject();
         bossAttributes.forEach((boss, attributes) -> {
@@ -184,8 +220,14 @@ public final class DivineConfig {
         root.add("bosses", bosses);
 
         var attacks = new JsonObject();
-        attackDamage.forEach((attack, authored) ->
-                attacks.addProperty(attack, read("attacks", attack, authored)));
+        attackDamagePercent.forEach((attack, authored) -> {
+            var configured = read("attacks", attack, authored);
+            if (isLegacyAttackConfig() && hasConfiguredAttack(attack)) {
+                configured = AttackDamageScaling.percentFromLegacyFlat(
+                        configured, LEGACY_BASE_ATTACK_DAMAGE);
+            }
+            attacks.addProperty(attack, configured);
+        });
         root.add("attacks", attacks);
 
         settings.forEach((section, values) -> {
@@ -222,8 +264,8 @@ public final class DivineConfig {
 
     // --- introspection, for the verification harness ----------------------------------------------
 
-    public static Map<String, Double> authoredAttackDamage() {
-        return Map.copyOf(attackDamage);
+    public static Map<String, Double> authoredAttackDamagePercent() {
+        return Map.copyOf(attackDamagePercent);
     }
 
     public static Map<String, Map<String, Object>> authoredSettings() {

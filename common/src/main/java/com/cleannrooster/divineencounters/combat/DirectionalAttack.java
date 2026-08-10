@@ -3,6 +3,7 @@ package com.cleannrooster.divineencounters.combat;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 
 import java.util.function.Function;
 
@@ -47,7 +48,8 @@ public final class DirectionalAttack {
     private final double offsetVertical;
 
     // --- damage ---
-    private final float damage;
+    /// Percentage of the attacker's current ATTACK_DAMAGE attribute dealt on a hit.
+    private final float damagePercent;
     private final double knockback;
     private final double knockbackVertical;
     private final float armorPierce;
@@ -84,7 +86,7 @@ public final class DirectionalAttack {
         this.offsetForward = builder.offsetForward;
         this.offsetLateral = builder.offsetLateral;
         this.offsetVertical = builder.offsetVertical;
-        this.damage = builder.damage;
+        this.damagePercent = builder.damagePercent;
         this.knockback = builder.knockback;
         this.knockbackVertical = builder.knockbackVertical;
         this.armorPierce = builder.armorPierce;
@@ -167,8 +169,15 @@ public final class DirectionalAttack {
         return this.offsetVertical;
     }
 
-    public float damage() {
-        return this.damage;
+    public float damagePercent() {
+        return this.damagePercent;
+    }
+
+    /// Resolve at impact time, not when definitions are registered, so temporary attribute
+    /// modifiers and runtime changes affect abilities immediately.
+    public float damage(LivingEntity attacker) {
+        return AttackDamageScaling.fromPercent(
+                attacker.getAttributeValue(Attributes.ATTACK_DAMAGE), this.damagePercent);
     }
 
     public double knockback() {
@@ -274,7 +283,7 @@ public final class DirectionalAttack {
         private double offsetLateral;
         private double offsetVertical = 1.0;
 
-        private float damage = 6.0f;
+        private float damagePercent = 100.0f;
         private double knockback = 0.4;
         private double knockbackVertical = 0.1;
         private float armorPierce;
@@ -369,8 +378,9 @@ public final class DirectionalAttack {
             return this;
         }
 
-        public Builder damage(float damage) {
-            this.damage = damage;
+        /// Ability damage as a percentage of the attacker's current ATTACK_DAMAGE attribute.
+        public Builder damage(float percent) {
+            this.damagePercent = percent;
             return this;
         }
 

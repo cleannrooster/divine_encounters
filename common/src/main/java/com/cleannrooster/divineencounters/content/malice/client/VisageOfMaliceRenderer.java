@@ -4,12 +4,15 @@ import com.cleannrooster.divineencounters.content.malice.entity.VisageOfMaliceEn
 import com.cleannrooster.divineencounters.encounter.perception.ObservationCheck;
 import com.cleannrooster.divineencounters.encounter.presence.PresenceState;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import software.bernie.geckolib.renderer.GeoEntityRenderer;
 import software.bernie.geckolib.util.Color;
@@ -55,7 +58,106 @@ public class VisageOfMaliceRenderer extends GeoEntityRenderer<VisageOfMaliceEnti
             return;
         }
         super.render(entity, entityYaw, partialTick, poseStack, bufferSource, packedLight);
+        renderTether(entity, partialTick, poseStack, bufferSource);
     }
+
+    /// Draw Tether of Malice as one continuous, camera-facing band. Gameplay synchronises only the
+    /// target id; both endpoints are interpolated here so the band stays attached through movement
+    /// without turning GeckoLib's model renderer into the owner of a world-space effect.
+    private void renderTether(VisageOfMaliceEntity malice, float partialTick, PoseStack poseStack,
+                              MultiBufferSource buffers) {
+        var target = malice.tetherTarget();
+        if (target == null) {
+            return;
+        }
+
+        var bossPosition = interpolatedPosition(malice, partialTick);
+        var targetPosition = interpolatedPosition(target, partialTick);
+        var start = new Vec3(0.0, malice.getBbHeight() * 0.58, 0.0);
+        var end = targetPosition.subtract(bossPosition)
+                .add(0.0, target.getBbHeight() * 0.55, 0.0);
+        var direction = end.subtract(start);
+        if (direction.lengthSqr() < 1.0e-5) {
+            return;
+        }
+        direction = direction.normalize();
+
+        // The entity renderer's pose is already translated to Malice in world orientation. Build
+        // the band perpendicular to the view so it remains a ribbon rather than collapsing to a
+        // one-pixel line at unlucky angles.
+        var cameraLocal = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()
+                .subtract(bossPosition);
+        var view = cameraLocal.subtract(start.add(end).scale(0.5));
+        var side = direction.cross(view);
+        if (side.lengthSqr() < 1.0e-5) {
+            side = direction.cross(new Vec3(0.0, 1.0, 0.0));
+        }
+        if (side.lengthSqr() < 1.0e-5) {
+            side = new Vec3(1.0, 0.0, 0.0);
+        } else {
+            side = side.normalize();
+        }
+        var waveAxis = direction.cross(side).normalize();
+        var age = malice.tickCount + partialTick;
+        var outerWidth = 0.065f + Mth.sin(age * 0.16f) * 0.008f;
+        var consumer = buffers.getBuffer(RenderType.lightning());
+
+        emitTetherBand(consumer, poseStack.last(), start, end, side, waveAxis, age,
+                outerWidth, 72, 18, 92, 180);
+        // A narrow hot core makes the continuous silhouette readable in the dark. Slightly offset
+        // toward the camera to avoid two coplanar translucent bands fighting in the depth buffer.
+        var towardCamera = view.lengthSqr() < 1.0e-5 ? Vec3.ZERO : view.normalize().scale(0.0015);
+        emitTetherBand(consumer, poseStack.last(), start.add(towardCamera), end.add(towardCamera),
+                side, waveAxis, age + 0.8f, outerWidth * 0.36f, 208, 93, 238, 225);
+    }
+
+    private static void emitTetherBand(VertexConsumer consumer, PoseStack.Pose pose,
+                                       Vec3 start, Vec3 end, Vec3 side, Vec3 waveAxis, float age,
+                                       float halfWidth, int red, int green, int blue, int alpha) {
+        var previous = tetherPoint(start, end, waveAxis, age, 0);
+        for (var segment = 1; segment <= TETHER_SEGMENTS; segment++) {
+            var current = tetherPoint(start, end, waveAxis, age, segment);
+            var edge = side.scale(halfWidth);
+            var a = previous.add(edge);
+            var b = previous.subtract(edge);
+            var c = current.subtract(edge);
+            var d = current.add(edge);
+            tetherVertex(consumer, pose, a, red, green, blue, alpha);
+            tetherVertex(consumer, pose, b, red, green, blue, alpha);
+            tetherVertex(consumer, pose, c, red, green, blue, alpha);
+            tetherVertex(consumer, pose, d, red, green, blue, alpha);
+            // Reverse winding for loaders/drivers whose lightning state still culls one face.
+            tetherVertex(consumer, pose, d, red, green, blue, alpha);
+            tetherVertex(consumer, pose, c, red, green, blue, alpha);
+            tetherVertex(consumer, pose, b, red, green, blue, alpha);
+            tetherVertex(consumer, pose, a, red, green, blue, alpha);
+            previous = current;
+        }
+    }
+
+    private static Vec3 tetherPoint(Vec3 start, Vec3 end, Vec3 waveAxis, float age, int segment) {
+        var progress = segment / (double) TETHER_SEGMENTS;
+        // Zero at both ends, so the motion never lets go of either body.
+        var envelope = Math.sin(Math.PI * progress);
+        var wave = Math.sin(progress * Math.PI * 5.0 - age * 0.13) * envelope * 0.075;
+        return start.lerp(end, progress).add(waveAxis.scale(wave));
+    }
+
+    private static void tetherVertex(VertexConsumer consumer, PoseStack.Pose pose, Vec3 point,
+                                     int red, int green, int blue, int alpha) {
+        // 1.21 vertex API: addVertex/setColor, and no endVertex call.
+        consumer.addVertex(pose, (float) point.x, (float) point.y, (float) point.z)
+                .setColor(red, green, blue, alpha);
+    }
+
+    private static Vec3 interpolatedPosition(Entity entity, float partialTick) {
+        return new Vec3(
+                Mth.lerp(partialTick, entity.xo, entity.getX()),
+                Mth.lerp(partialTick, entity.yo, entity.getY()),
+                Mth.lerp(partialTick, entity.zo, entity.getZ()));
+    }
+
+    private static final int TETHER_SEGMENTS = 14;
 
     /// Translucent so the body can fade toward the edge of vision.
     ///

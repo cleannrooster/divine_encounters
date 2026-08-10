@@ -180,7 +180,7 @@ public final class AttackExecution {
         // The room reacts. Once per swing, on the first damaging tick — see ForceFeedback for why it
         // is ground dust rather than anything the boss owns.
         if (this.attacker.level() instanceof ServerLevel serverLevel) {
-            ForceFeedback.displace(serverLevel, this.definition, this.frame.origin(),
+            ForceFeedback.displace(serverLevel, this.definition, this.attacker, this.frame.origin(),
                     AttackGeometry.strikeDirection(this.definition, this.frame, 0.5f));
         }
 
@@ -253,7 +253,7 @@ public final class AttackExecution {
     private void strike(LivingEntity victim) {
         this.hits.put(victim, this.totalTick);
         var source = this.definition.damageSource(this.attacker);
-        var landed = AttackDamage.hurt(victim, source, this.definition.damage(),
+        var landed = AttackDamage.hurt(victim, source, this.definition.damage(this.attacker),
                 this.definition.armorPierce());
         if (!landed) {
             return;

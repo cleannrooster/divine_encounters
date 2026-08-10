@@ -1,5 +1,6 @@
 package com.cleannrooster.divineencounters.config;
 
+import com.cleannrooster.divineencounters.combat.AttackDamageScaling;
 import com.cleannrooster.divineencounters.combat.AttackRegistry;
 import com.cleannrooster.divineencounters.combat.DivineAttacks;
 import net.minecraft.SharedConstants;
@@ -28,7 +29,7 @@ public final class ConfigCheck {
     /// entitled to change. Kept here rather than derived, so removing one from an entity is a
     /// failure rather than a silent narrowing of what is configurable.
     private static final List<String> REQUIRED_ATTRIBUTES =
-            List.of("max_health", "armor", "knockback_resistance", "scale");
+            List.of("max_health", "attack_damage", "armor", "knockback_resistance", "scale");
 
     private static int failures;
 
@@ -43,6 +44,7 @@ public final class ConfigCheck {
         DivineAttacks.bootstrap();
 
         checkAttackCoverage();
+        checkDamageScaling();
         checkAttributeCoverage();
         checkKillOmenSettings();
         checkWarOmenSources();
@@ -56,7 +58,7 @@ public final class ConfigCheck {
 
     /// Every registered attack must be tunable.
     private static void checkAttackCoverage() {
-        var declared = DivineConfig.authoredAttackDamage().keySet();
+        var declared = DivineConfig.authoredAttackDamagePercent().keySet();
         var registered = new LinkedHashSet<String>();
         AttackRegistry.all().forEach(attack -> registered.add(attack.id().getPath()));
 
@@ -76,11 +78,40 @@ public final class ConfigCheck {
                 orphaned.isEmpty());
 
         var nonPositive = declared.stream()
-                .filter(key -> DivineConfig.authoredAttackDamage().get(key) <= 0.0)
+                .filter(key -> DivineConfig.authoredAttackDamagePercent().get(key) <= 0.0)
                 .toList();
-        expect("every default damage is positive"
+        expect("every default damage percentage is positive"
                         + (nonPositive.isEmpty() ? "" : " — " + nonPositive),
                 nonPositive.isEmpty());
+
+        // The registry is what actually runs; the config map is what the file lists. If a definition
+        // stopped routing through DivineConfig these would silently disagree and the file would
+        // advertise a number nothing reads.
+        var mismatched = AttackRegistry.all().stream()
+                .filter(attack -> Math.abs(attack.damagePercent()
+                        - DivineConfig.authoredAttackDamagePercent().getOrDefault(
+                        attack.id().getPath(), Double.NaN)) > 0.0001)
+                .map(attack -> attack.id().getPath())
+                .toList();
+        expect("registered attacks use their configured percentages", mismatched.isEmpty());
+    }
+
+    /// The arithmetic every ability's damage now goes through.
+    private static void checkDamageScaling() {
+        expect("100% equals the current attack-damage attribute",
+                close(AttackDamageScaling.fromPercent(8.0, 100.0f), 8.0f));
+        expect("200% doubles the current attack-damage attribute",
+                close(AttackDamageScaling.fromPercent(8.0, 200.0f), 16.0f));
+        expect("ability damage follows a changed attack-damage attribute",
+                close(AttackDamageScaling.fromPercent(12.0, 75.0f), 9.0f));
+        expect("negative percentages cannot heal through the damage path",
+                close(AttackDamageScaling.fromPercent(8.0, -100.0f), 0.0f));
+        expect("legacy flat damage preserves balance when converted",
+                close(AttackDamageScaling.percentFromLegacyFlat(6.0, 8.0), 75.0f));
+    }
+
+    private static boolean close(float actual, float expected) {
+        return Math.abs(actual - expected) < 0.0001f;
     }
 
     /// Both bosses must expose the attributes players are shown.

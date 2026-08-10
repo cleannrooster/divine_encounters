@@ -107,6 +107,12 @@ public final class MaliceController {
     private static final double REPEAT_PENALTY = 0.25, RECENT_PENALTY = 0.55;
     private static final int HISTORY_SIZE = 3;
 
+    // --- Tether of Malice -------------------------------------------------------------------------
+    private static final int TETHER_INITIAL_DELAY = 5 * 20;
+    private static final int TETHER_COOLDOWN = 15 * 20;
+    private static final int TETHER_CAST_GAP = 24;
+    private static final double TETHER_START_RANGE = 32.0;
+
     // --- unresolved --------------------------------------------------------------------------------
     /// Minimum time hidden before it will consider striking — a dissolve immediately followed by an
     /// ambush would read as a teleport attack.
@@ -141,6 +147,7 @@ public final class MaliceController {
     private int attackGap;
     private int breakCooldown;
     private int breakTicks;
+    private int tetherCooldown = TETHER_INITIAL_DELAY;
     private final Map<ResourceLocation, Integer> cooldowns = new HashMap<>();
     private final Deque<DirectionalAttack> history = new ArrayDeque<>();
 
@@ -179,6 +186,7 @@ public final class MaliceController {
         this.fightTarget = target;
         var participants = this.malice.participants();
         this.malice.presence().tick(level, participants, this.malice.gloom(), target);
+        this.malice.tickTether();
 
         // Vertical aim, updated before anything can commit an attack. Deliberately separate from the
         // body, which stays rigidly level: a swipe at a player on a ledge tilts to reach them without
@@ -249,6 +257,9 @@ public final class MaliceController {
         if (this.breakCooldown > 0) {
             this.breakCooldown--;
         }
+        if (this.tetherCooldown > 0) {
+            this.tetherCooldown--;
+        }
         if (this.malice.tickCount % 71 == 0) {
             this.orbitDirection = this.random.nextBoolean() ? 1 : -1;
         }
@@ -276,11 +287,33 @@ public final class MaliceController {
         stalkAround(target);
 
         if (this.attackGap <= 0) {
+            if (shouldUseTether(target)) {
+                this.malice.beginTether(target);
+                this.malice.consumeRangedHarassment(target);
+                this.attackGap = TETHER_CAST_GAP;
+                return;
+            }
             var attack = chooseVisibleAttack(target);
             if (attack != null) {
                 launch(level, attack, target);
             }
         }
+    }
+
+    /// The cooldown begins when the tether ends, not when it is cast. Otherwise a tether lasting
+    /// longer than fifteen seconds could break and be immediately recast.
+    public void onTetherBroken() {
+        this.tetherCooldown = TETHER_COOLDOWN;
+    }
+
+    private boolean shouldUseTether(Player target) {
+        if (this.tetherCooldown > 0 || this.malice.isTethered()
+                || !this.malice.presence().mayAttack() || this.malice.isEmbeddedInTrunk()
+                || target.distanceToSqr(this.malice) > TETHER_START_RANGE * TETHER_START_RANGE) {
+            return false;
+        }
+        return this.random.nextFloat()
+                < TetherRules.selectionChance(this.malice.rangedHarassment(target));
     }
 
     /// Circle at a threatening distance rather than charging straight in. Orbiting is what

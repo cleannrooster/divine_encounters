@@ -7,6 +7,7 @@ import com.cleannrooster.divineencounters.content.malice.MalicePhasing;
 import com.cleannrooster.divineencounters.content.malice.PhaseCollision;
 import com.cleannrooster.divineencounters.content.malice.ai.MaliceController;
 import com.cleannrooster.divineencounters.content.malice.ai.MaliceState;
+import com.cleannrooster.divineencounters.content.malice.ai.TetherRules;
 import com.cleannrooster.divineencounters.encounter.anchor.AnchorRegistry;
 import com.cleannrooster.divineencounters.encounter.perception.GloomProfile;
 import com.cleannrooster.divineencounters.encounter.presence.AnchorCandidateSource;
@@ -41,6 +42,7 @@ import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -54,6 +56,7 @@ import software.bernie.geckolib.animation.RawAnimation;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 import java.util.List;
+import java.util.UUID;
 
 /// The Visage of Malice — a constructed satyr effigy that hunts by controlling what the player
 /// knows.
@@ -146,6 +149,11 @@ public class VisageOfMaliceEntity extends Monster implements GeoEntity, AttackAi
     private static final EntityDataAccessor<Float> DATA_INSTABILITY =
             SynchedEntityData.defineId(VisageOfMaliceEntity.class, EntityDataSerializers.FLOAT);
 
+    /// Entity id of the player currently bound by Tether of Malice, or -1. Synced solely so the
+    /// client can draw the connection; every gameplay rule remains server-authoritative.
+    private static final EntityDataAccessor<Integer> DATA_TETHER_TARGET =
+            SynchedEntityData.defineId(VisageOfMaliceEntity.class, EntityDataSerializers.INT);
+
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
     private final SuperpositionController presence = new SuperpositionController(this,
             new CandidateResolver(new RingCandidateSource(), new AnchorCandidateSource()))
@@ -168,6 +176,16 @@ public class VisageOfMaliceEntity extends Monster implements GeoEntity, AttackAi
     private float clientGazePitch, clientGazePitchPrevious;
     /// Ticks remaining of Black Sweep's temporary light suppression.
     private int gloomSurge;
+
+    // --- Tether of Malice ------------------------------------------------------------------------
+    private @Nullable Vec3 tetherPreviousPosition;
+    private int tetherStillTicks;
+    private int tetherReflectionCooldown;
+    private int tetherSelfHits;
+    private boolean applyingTetherReflection;
+    private @Nullable UUID rangedHarasser;
+    private int rangedHarassment;
+    private int rangedHarassmentTicks;
 
     public VisageOfMaliceEntity(EntityType<? extends Monster> type, Level level) {
         super(type, level);
@@ -241,6 +259,7 @@ public class VisageOfMaliceEntity extends Monster implements GeoEntity, AttackAi
         builder.define(DATA_GAZE_PITCH, 0.0f);
         builder.define(DATA_BANK, 0.0f);
         builder.define(DATA_INSTABILITY, 0.0f);
+        builder.define(DATA_TETHER_TARGET, -1);
     }
 
     /// Target selection only — the controller is the sole authority over movement, so no vanilla
@@ -339,6 +358,135 @@ public class VisageOfMaliceEntity extends Monster implements GeoEntity, AttackAi
 
     public AttackRunner attacks() {
         return this.attacks;
+    }
+
+    // --- Tether of Malice ------------------------------------------------------------------------
+
+    public boolean isTethered() {
+        return this.entityData.get(DATA_TETHER_TARGET) >= 0;
+    }
+
+    public boolean isTetheredTo(Player player) {
+        return this.entityData.get(DATA_TETHER_TARGET) == player.getId();
+    }
+
+    /// Resolves the synced id on either side. Tethers deliberately do not survive a save/reload, so
+    /// an entity id is sufficient and cannot leave an offline player permanently bound.
+    public @Nullable Player tetherTarget() {
+        var entity = this.level().getEntity(this.entityData.get(DATA_TETHER_TARGET));
+        return entity instanceof Player player ? player : null;
+    }
+
+    public void beginTether(Player player) {
+        if (this.level().isClientSide || !player.isAlive() || player.isSpectator()) {
+            return;
+        }
+        this.entityData.set(DATA_TETHER_TARGET, player.getId());
+        this.tetherPreviousPosition = player.position();
+        this.tetherStillTicks = 0;
+        this.tetherReflectionCooldown = 0;
+        this.tetherSelfHits = 0;
+        player.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 25, 0, false, true, true));
+        this.triggerAnim(ACTION_CONTROLLER, ANIM_GRUDGE);
+
+        if (this.level() instanceof ServerLevel level) {
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.REVERSE_PORTAL,
+                    player.getX(), player.getY() + player.getBbHeight() * 0.55, player.getZ(),
+                    24, 0.35, 0.65, 0.35, 0.02);
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.WITCH,
+                    this.getX(), this.getY() + this.getBbHeight() * 0.58, this.getZ(),
+                    16, 0.35, 0.65, 0.35, 0.01);
+            level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                    ModSounds.MALICE_SCRAPE.get(), net.minecraft.sounds.SoundSource.HOSTILE,
+                    1.0f, 0.48f);
+        }
+    }
+
+    /// Server-authoritative maintenance for the tether. Position, rather than input, defines
+    /// stillness so mounts, knockback and movement from other mods all obey the same rule.
+    public void tickTether() {
+        if (this.level().isClientSide) {
+            return;
+        }
+        if (this.tetherReflectionCooldown > 0) {
+            this.tetherReflectionCooldown--;
+        }
+        tickRangedHarassment();
+
+        var player = tetherTarget();
+        if (player == null || !player.isAlive() || player.isSpectator()
+                || this.presence.isUnresolved()) {
+            breakTether();
+            return;
+        }
+
+        var current = player.position();
+        var previous = this.tetherPreviousPosition == null ? current : this.tetherPreviousPosition;
+        this.tetherStillTicks = TetherRules.nextStillTicks(this.tetherStillTicks,
+                current.distanceToSqr(previous));
+        this.tetherPreviousPosition = current;
+
+        if (TetherRules.shouldBreakForStillness(this.tetherStillTicks)) {
+            breakTether();
+            return;
+        }
+        // A short refresh makes removal immediate when the tether breaks without ever allowing a
+        // lag spike to briefly drop Weakness while the tether is still active.
+        if (this.tickCount % 5 == 0) {
+            player.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 10, 0,
+                    false, true, true));
+        }
+    }
+
+    public void breakTether() {
+        if (!isTethered()) {
+            return;
+        }
+        var player = tetherTarget();
+        this.entityData.set(DATA_TETHER_TARGET, -1);
+        this.tetherPreviousPosition = null;
+        this.tetherStillTicks = 0;
+        this.tetherSelfHits = 0;
+        this.controller.onTetherBroken();
+        // Do not clear the reflection cooldown. A break caused from inside a reflected-damage
+        // callback must not reopen the recursion gate before that callback stack has unwound.
+        if (this.level() instanceof ServerLevel level && player != null) {
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.REVERSE_PORTAL,
+                    player.getX(), player.getY() + player.getBbHeight() * 0.5, player.getZ(),
+                    14, 0.3, 0.5, 0.3, 0.05);
+            level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                    ModSounds.MALICE_DISSOLVE.get(), net.minecraft.sounds.SoundSource.HOSTILE,
+                    0.7f, 1.45f);
+        }
+    }
+
+    public int rangedHarassment(Player player) {
+        return this.rangedHarassmentTicks > 0 && player.getUUID().equals(this.rangedHarasser)
+                ? this.rangedHarassment : 0;
+    }
+
+    public void consumeRangedHarassment(Player player) {
+        if (player.getUUID().equals(this.rangedHarasser)) {
+            this.rangedHarasser = null;
+            this.rangedHarassment = 0;
+            this.rangedHarassmentTicks = 0;
+        }
+    }
+
+    private void recordRangedHarassment(Player player) {
+        if (!player.getUUID().equals(this.rangedHarasser)) {
+            this.rangedHarasser = player.getUUID();
+            this.rangedHarassment = 0;
+        }
+        this.rangedHarassment = Math.min(3, this.rangedHarassment + 1);
+        this.rangedHarassmentTicks = 12 * 20;
+    }
+
+    private void tickRangedHarassment() {
+        if (this.rangedHarassmentTicks > 0 && --this.rangedHarassmentTicks == 0) {
+            this.rangedHarasser = null;
+            this.rangedHarassment = 0;
+        }
     }
 
     public int stateTimer() {
@@ -685,6 +833,13 @@ public class VisageOfMaliceEntity extends Monster implements GeoEntity, AttackAi
                 && !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             return false;
         }
+        // Capture eligibility before super.hurt: a lethal hit can run die(), which breaks the
+        // tether, but a successful tethered hit still owes its reflected damage.
+        var attackingPlayer = source.getEntity() instanceof Player player ? player : null;
+        var shouldReflect = !this.level().isClientSide && attackingPlayer != null
+                && isTetheredTo(attackingPlayer) && this.tetherReflectionCooldown <= 0
+                && !this.applyingTetherReflection;
+
         var hurt = super.hurt(source, amount);
         if (hurt && !this.level().isClientSide && source.getEntity() instanceof Player
                 && this.level() instanceof ServerLevel serverLevel) {
@@ -698,6 +853,44 @@ public class VisageOfMaliceEntity extends Monster implements GeoEntity, AttackAi
             // Instability instead of injury. A struck concept destabilises; it does not wince.
             this.entityData.set(DATA_INSTABILITY,
                     Math.min(1.0f, instability() + 0.55f));
+
+            var direct = source.getDirectEntity();
+            if (direct instanceof Projectile || attackingPlayer.distanceToSqr(this) >= 7.0 * 7.0) {
+                recordRangedHarassment(attackingPlayer);
+            }
+
+            if (shouldReflect) {
+                // Arm the complete cooldown *before* calling hurt. Other reflecting mechanics may
+                // synchronously send this damage back to Malice; that nested hit must observe a
+                // closed gate or two reflectors can recurse until one participant dies or the stack
+                // overflows.
+                this.tetherReflectionCooldown = TetherRules.REFLECTION_COOLDOWN_TICKS;
+                var reflected = TetherRules.reflectedDamage(
+                        this.getAttributeValue(Attributes.ATTACK_DAMAGE));
+                if (reflected > 0.0f) {
+                    this.applyingTetherReflection = true;
+                    boolean selfHitLanded;
+                    try {
+                        selfHitLanded = attackingPlayer.hurt(
+                                this.damageSources().indirectMagic(this, this), reflected);
+                    } finally {
+                        // The cooldown remains armed after the synchronous recursion guard drops,
+                        // covering reflectors that defer their response until a later game tick.
+                        this.applyingTetherReflection = false;
+                    }
+                    if (selfHitLanded) {
+                        this.tetherSelfHits++;
+                        attackingPlayer.addEffect(new MobEffectInstance(
+                                MobEffects.MOVEMENT_SLOWDOWN,
+                                TetherRules.SELF_HIT_SLOWNESS_TICKS,
+                                TetherRules.slownessAmplifier(this.tetherSelfHits),
+                                false, true, true));
+                        if (TetherRules.shouldBreakForSelfHits(this.tetherSelfHits)) {
+                            breakTether();
+                        }
+                    }
+                }
+            }
         }
         if (hurt) {
             // Cancel the vanilla flinch outright. The red flash and the recoil animation are the
@@ -759,6 +952,7 @@ public class VisageOfMaliceEntity extends Monster implements GeoEntity, AttackAi
     @Override
     public void die(DamageSource source) {
         // Never leave a corpse in the hidden parking spot.
+        breakTether();
         this.presence.reset();
         super.die(source);
     }
@@ -854,6 +1048,7 @@ public class VisageOfMaliceEntity extends Monster implements GeoEntity, AttackAi
         // Always reload resolved and visible: a boss must never come back from a save still parked
         // in its hidden spot, which would leave it permanently intangible.
         this.presence.reset();
+        breakTether();
         setMaliceState(MaliceState.STALK);
     }
 

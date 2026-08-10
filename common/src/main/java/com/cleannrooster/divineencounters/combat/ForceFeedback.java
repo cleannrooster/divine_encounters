@@ -5,6 +5,7 @@ import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 
 /// The world's reaction to a strike passing through it.
@@ -47,10 +48,12 @@ public final class ForceFeedback {
     ///
     /// @param origin the attack frame's origin — where the force is centred
     /// @param travel the direction the strike is moving; dust is thrown this way
-    public static void displace(ServerLevel level, DirectionalAttack definition, Vec3 origin, Vec3 travel) {
+    public static void displace(ServerLevel level, DirectionalAttack definition, LivingEntity attacker,
+                                Vec3 origin, Vec3 travel) {
+        var damage = definition.damage(attacker);
         var intensity = Mth.clamp(
-                (definition.damage() - MIN_DAMAGE) / (FULL_DAMAGE - MIN_DAMAGE), 0.0f, 1.0f);
-        if (definition.damage() < MIN_DAMAGE) {
+                (damage - MIN_DAMAGE) / (FULL_DAMAGE - MIN_DAMAGE), 0.0f, 1.0f);
+        if (damage < MIN_DAMAGE) {
             return;
         }
 

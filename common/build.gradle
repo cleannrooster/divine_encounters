@@ -93,9 +93,17 @@ tasks.register('soundCheck', JavaExec) {
     mainClass = 'com.cleannrooster.divineencounters.data.SoundCheck'
 }
 
+// Tether of Malice. Its break conditions, reflection cooldown and escalating slowness are pure
+// arithmetic, and every one of them is a promise to the player about how the mechanic ends.
+tasks.register("tetherCheck", JavaExec) {
+    description = "Verifies Tether of Malice timing, reflection and break rules."
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = "com.cleannrooster.divineencounters.content.malice.TetherCheck"
+}
+
 tasks.register('checkAll') {
     description = 'Runs every standalone verification harness.'
-    dependsOn 'geometryCheck', 'presenceCheck', 'manifestationCheck', 'prayerCheck', 'animationCheck', 'phasingCheck', 'advancementCheck', 'configCheck', 'soundCheck'
+    dependsOn 'geometryCheck', 'presenceCheck', 'manifestationCheck', 'prayerCheck', 'animationCheck', 'phasingCheck', 'advancementCheck', 'configCheck', 'soundCheck', 'tetherCheck'
 }
 
 // The harness is a main() rather than a JUnit suite (no test framework is pulled in for one file), so
