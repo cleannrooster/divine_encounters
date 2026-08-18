@@ -325,11 +325,60 @@ public final class GeometryCheck {
         checkStrikeDirection(sweep, frame);
         checkAimCurve();
         checkAimReachesGeometry(sweep, origin);
+        checkLowFace(sweep);
 
         System.out.println(failures == 0 ? "ALL CHECKS PASSED" : failures + " CHECK(S) FAILED");
         if (failures > 0) {
             System.exit(1);
         }
+    }
+
+    /// The low face of the damage volume, which the ground-contact particles are traced against.
+    ///
+    /// The whole reason that layer probes the low face rather than the drawn ribbon is that a
+    /// waist-high sweep's ribbon clears the floor while the volume that hurts does not. If the low
+    /// face ever stopped hanging below the ribbon, the effect would silently vanish from every
+    /// horizontal attack and nothing else would complain — the ribbon would still draw, the damage
+    /// would still land, and only the dust would be missing.
+    ///
+    /// The other half of the promise is that it stays a property of the *swing*: a steep cleave is
+    /// thin in the vertical, so its low face has to sit near its ribbon rather than being dragged an
+    /// arbitrary distance downward.
+    private static void checkLowFace(DirectionalAttack sweep) {
+        // At her real scale, which is the only one that matters for whether the floor is reached.
+        var feet = new Vec3(0, 0, 0);
+        var origin = feet.add(0, 1.1 * 1.6, 0); // the sweep's authored vertical offset, scaled
+        var frame = new AttackFrame(origin, 0.0f, 0.0f, 0.0f, false, 1.6f);
+
+        var ribbon = AttackGeometry.surfacePoint(sweep, frame, 0.5f, 1.0f);
+        var low = AttackGeometry.lowerSurfacePoint(sweep, frame, 0.5f, 1.0f, 1.0f);
+        System.out.printf("horizontal sweep at 1.6x: ribbon y=%.2f, low face y=%.2f, feet y=%.2f%n",
+                ribbon.y, low.y, feet.y);
+
+        expect("a horizontal sweep's ribbon clears the floor", ribbon.y > feet.y + 1.0);
+        expect("but its low face reaches it", low.y <= feet.y);
+        expect("the low face is never above the ribbon", low.y <= ribbon.y);
+
+        // Bite is a dial between the two, and 0 must be exactly the drawn surface or the layer would
+        // disagree with what is on screen at its most conservative setting.
+        expect("zero bite is the ribbon itself",
+                AttackGeometry.lowerSurfacePoint(sweep, frame, 0.5f, 1.0f, 0.0f).distanceTo(ribbon) < 1.0e-9);
+        expect("bite interpolates",
+                AttackGeometry.lowerSurfacePoint(sweep, frame, 0.5f, 1.0f, 0.5f).y
+                        > low.y + 1.0e-6);
+
+        // A steep vertical plane: thickness now runs sideways, so there is almost nothing to drop.
+        var cleave = DirectionalAttack.builder(
+                        net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("test", "cleave"),
+                        AttackShape.DIAGONAL_ARC)
+                .swing(SwingPath.overhead(120.0f, AttackPlane.VERTICAL))
+                .range(4.2).innerRadius(0.7).verticalExtent(2.0).build();
+        var cleaveRibbon = AttackGeometry.surfacePoint(cleave, frame, 0.5f, 1.0f);
+        var cleaveLow = AttackGeometry.lowerSurfacePoint(cleave, frame, 0.5f, 1.0f, 1.0f);
+        System.out.printf("vertical cleave: ribbon y=%.2f, low face y=%.2f (drop %.2f)%n",
+                cleaveRibbon.y, cleaveLow.y, cleaveRibbon.y - cleaveLow.y);
+        expect("a vertical plane's low face barely drops below its ribbon",
+                cleaveRibbon.y - cleaveLow.y < 0.2);
     }
 
     /// The vertical aim curve.

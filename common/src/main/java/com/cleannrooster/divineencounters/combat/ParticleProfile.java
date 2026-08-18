@@ -26,6 +26,8 @@ import java.util.function.Supplier;
 ///                     because it is about *behaviour* rather than density: an edge accent can
 ///                     scatter violently or drift upward, which is what makes one read as
 ///                     lightning and the other as something dead.
+/// @param ground       optional fourth layer emitted where the attack cuts into the world, rather
+///                     than anywhere on the blade
 /// @param sampler      the density curve integrated into a distribution, built once at profile creation
 public record ParticleProfile(
         Supplier<ParticleOptions> primary,
@@ -38,8 +40,41 @@ public record ParticleProfile(
         float speed,
         float drift,
         @Nullable EdgeAccent edge,
+        @Nullable GroundContact ground,
         DensitySampler sampler
 ) {
+    /// Debris thrown off the world where the swing passes through it.
+    ///
+    /// The other three layers are emitted *on* the attack, at a `(s, t)` the profile picks. This one
+    /// is emitted where the attack meets something solid, so its position is not a choice at all —
+    /// it is wherever the geometry and the terrain happen to intersect this tick. On a descending cut
+    /// that point races outward along the floor as the arc comes down; on a sweep it sits wherever
+    /// she is cutting into a rise, and on flat open ground it does not exist.
+    ///
+    /// The particle is always the struck block's own, as in {@link ForceFeedback} — grass in a field,
+    /// stone in the arena — so this layer never has a palette to clash with a boss's.
+    ///
+    /// @param count   contact points probed per active tick, spread across the arc swept this tick
+    /// @param bite    where across the damage volume's thickness to probe, 0 at the drawn ribbon and
+    ///                1 at the low edge of what actually hurts. Above zero is what lets a waist-high
+    ///                sweep disturb the floor: the ribbon clears it, the damage volume does not
+    /// @param motes   block-dust particles per contact point
+    /// @param speed   how hard debris is thrown along the strike's direction of travel, blocks/tick
+    /// @param lift    upward velocity added on top, blocks/tick
+    /// @param scatter random positional jitter about the contact point, in blocks
+    public record GroundContact(int count, float bite, int motes, float speed, float lift,
+                                float scatter) {
+        /// A blade dragging through the surface: debris thrown hard along the swing, little lift.
+        public static GroundContact scrape(int count) {
+            return new GroundContact(count, 1.0f, 3, 0.24f, 0.06f, 0.12f);
+        }
+
+        /// A heavy strike biting in: fewer, slower contacts throwing more material further up.
+        public static GroundContact plough(int count) {
+            return new GroundContact(count, 1.0f, 5, 0.17f, 0.15f, 0.18f);
+        }
+    }
+
     /// A layer confined to the outer band of the blade, with its own motion.
     ///
     /// The two shapes it exists to produce:
@@ -91,6 +126,7 @@ public record ParticleProfile(
         private float speed = 0.06f;
         private float drift = 0.02f;
         private EdgeAccent edge;
+        private GroundContact ground;
 
         private Builder(Supplier<ParticleOptions> primary) {
             this.primary = primary;
@@ -138,10 +174,16 @@ public record ParticleProfile(
             return this;
         }
 
+        /// Attach the world-contact layer — debris where the swing cuts into terrain.
+        public Builder ground(GroundContact ground) {
+            this.ground = ground;
+            return this;
+        }
+
         public ParticleProfile build() {
             return new ParticleProfile(this.primary, this.tipAccent, this.countPerTick, this.tipCount,
                     this.density, this.tipBand, this.scatter, this.speed, this.drift, this.edge,
-                    new DensitySampler(this.density));
+                    this.ground, new DensitySampler(this.density));
         }
     }
 }

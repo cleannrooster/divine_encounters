@@ -60,5 +60,13 @@
   "subtitles.divine_encounters.attack.spite_pierce": "Something narrow strikes",
   "subtitles.divine_encounters.attack.spite_impact": "A heavy hit lands",
   "subtitles.divine_encounters.attack.spite_weight": "Weight lands in the dark",
-  "omen.divine_encounters.faded": "%s loosens its hold on you, and is gone."
+  "omen.divine_encounters.faded": "%s loosens its hold on you, and is gone.",
+  "block.divine_encounters.vessel_of_war": "Vessel of War",
+  "block.divine_encounters.vessel_of_malice": "Vessel of Malice",
+  "item.divine_encounters.vessel_of_war": "Vessel of War",
+  "item.divine_encounters.vessel_of_malice": "Vessel of Malice",
+  "vessel.divine_encounters.war.probe": "The clay is warm.",
+  "vessel.divine_encounters.malice.probe": "Looking at its glaze makes you uneasy.",
+  "vessel.divine_encounters.war.shattered": "The vessel breaks, and the visage it was holding is let out.",
+  "vessel.divine_encounters.malice.shattered": "The vessel breaks, and the visage it was holding is let out."
 }

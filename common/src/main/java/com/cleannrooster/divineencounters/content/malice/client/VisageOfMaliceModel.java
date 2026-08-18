@@ -16,7 +16,7 @@ import software.bernie.geckolib.model.GeoModel;
 public class VisageOfMaliceModel extends GeoModel<VisageOfMaliceEntity> {
     private static final ResourceLocation MODEL = DivineEncounters.id("geo/visage_of_malice.geo.json");
     private static final ResourceLocation ANIMATION =
-            DivineEncounters.id("animations/visage_of_malice.animation.json");
+            DivineEncounters.id("animations/visage_of_malice_v2.animation.json");
     private static final ResourceLocation TEXTURE =
             DivineEncounters.id("textures/entity/visage_of_malice.png");
     /// Deeper phases burn hotter along the seams — a visible read on how dark the fight has become.

@@ -50,7 +50,7 @@ public class MaliceEchoRenderer extends GeoEntityRenderer<MaliceEchoEntity> {
         private static final ResourceLocation MODEL =
                 DivineEncounters.id("geo/visage_of_malice.geo.json");
         private static final ResourceLocation ANIMATION =
-                DivineEncounters.id("animations/visage_of_malice.animation.json");
+                DivineEncounters.id("animations/visage_of_malice_v2.animation.json");
         private static final ResourceLocation TEXTURE =
                 DivineEncounters.id("textures/entity/visage_of_malice.png");
 

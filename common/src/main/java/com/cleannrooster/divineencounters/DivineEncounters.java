@@ -10,6 +10,7 @@ import com.cleannrooster.divineencounters.omen.OmenDrops;
 import com.cleannrooster.divineencounters.omen.OmenWatcher;
 import com.cleannrooster.divineencounters.shrine.ShrineInteraction;
 import dev.architectury.event.events.common.LifecycleEvent;
+import com.cleannrooster.divineencounters.registry.ModBlocks;
 import com.cleannrooster.divineencounters.registry.ModCreativeTabs;
 import com.cleannrooster.divineencounters.registry.ModEntities;
 import com.cleannrooster.divineencounters.registry.ModItems;
@@ -44,6 +45,8 @@ public final class DivineEncounters {
         DivineConfig.load();
 
         ModEntities.ENTITY_TYPES.register();
+        // Blocks before items: the vessels' BlockItems ask ModBlocks for their block.
+        ModBlocks.BLOCKS.register();
         ModItems.ITEMS.register();
         ModParticles.PARTICLE_TYPES.register();
         ModSounds.SOUND_EVENTS.register();
@@ -65,6 +68,10 @@ public final class DivineEncounters {
         OmenCommand.register();
         // Lodestone + lectern shrines: an empty-handed click on the base submits the prayer above.
         ShrineInteraction.register();
+        // The other route to both bosses — a pedestal arena in flat country and dead trees in the
+        // forest, each holding a vessel that releases its boss when broken — needs no code at all.
+        // Both are jigsaw structures declared in data; see the worldgen.DivineWorldgen javadoc.
+        // Independent of the omen pipeline: nothing there manifests or retracts anything.
 
         // Write the config back once everything has had a chance to declare itself.
         //

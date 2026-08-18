@@ -101,9 +101,20 @@ tasks.register("tetherCheck", JavaExec) {
     mainClass = "com.cleannrooster.divineencounters.content.malice.TetherCheck"
 }
 
+// The worldgen route to both bosses: the pedestal arena's structure chain and the dead tree's
+// feature chain. Every link in both is an id in a JSON file naming something in another JSON file,
+// and a broken link generates nothing while reporting nothing. Also re-asserts the shipped arena
+// template against its brief — open top, granite casing off the fighting surface, one vessel dead
+// centre — because the template is meant to stay editable with a structure block.
+tasks.register('worldgenCheck', JavaExec) {
+    description = 'Verifies the worldgen id chains, biome tags, vessel assets and the arena template.'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.cleannrooster.divineencounters.worldgen.WorldgenCheck'
+}
+
 tasks.register('checkAll') {
     description = 'Runs every standalone verification harness.'
-    dependsOn 'geometryCheck', 'presenceCheck', 'manifestationCheck', 'prayerCheck', 'animationCheck', 'phasingCheck', 'advancementCheck', 'configCheck', 'soundCheck', 'tetherCheck'
+    dependsOn 'geometryCheck', 'presenceCheck', 'manifestationCheck', 'prayerCheck', 'animationCheck', 'phasingCheck', 'advancementCheck', 'tetherCheck', 'configCheck', 'soundCheck', 'worldgenCheck'
 }
 
 // The harness is a main() rather than a JUnit suite (no test framework is pulled in for one file), so

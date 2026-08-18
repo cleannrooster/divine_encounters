@@ -8,7 +8,7 @@ import software.bernie.geckolib.model.GeoModel;
 public class VisageOfWarModel extends GeoModel<VisageOfWarEntity> {
     private static final ResourceLocation MODEL = DivineEncounters.id("geo/visage_of_war.geo.json");
     private static final ResourceLocation ANIMATION =
-            DivineEncounters.id("animations/visage_of_war.animation.json");
+            DivineEncounters.id("animations/visage_of_war_v2.animation.json");
     private static final ResourceLocation TEXTURE =
             DivineEncounters.id("textures/entity/visage_of_war.png");
     /// Swapped in once Divine Pursuit is active, so the phase change is visible at a glance.

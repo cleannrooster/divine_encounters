@@ -1,0 +1,15 @@
+{
+  "structures": [
+    {
+      "structure": "divine_encounters:war_arena",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spread_type": "linear",
+    "spacing": 96,
+    "separation": 40,
+    "salt": 1274590
+  }
+}

@@ -8,3 +8,4 @@ run/
 *.ipr
 *.iws
 .DS_Store
+tools

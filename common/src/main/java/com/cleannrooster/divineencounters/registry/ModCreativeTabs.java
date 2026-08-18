@@ -31,6 +31,8 @@ public final class ModCreativeTabs {
                 () -> new ItemStack(ModItems.VISAGE_OF_WAR_SPAWN_EGG.get()),
                 () -> new ItemStack(ModItems.VISAGE_OF_MALICE_SPAWN_EGG.get()),
                 () -> new ItemStack(ModItems.OMEN_OF_WAR.get()),
-                () -> new ItemStack(ModItems.OMEN_OF_MALICE.get())));
+                () -> new ItemStack(ModItems.OMEN_OF_MALICE.get()),
+                () -> new ItemStack(ModItems.VESSEL_OF_WAR.get()),
+                () -> new ItemStack(ModItems.VESSEL_OF_MALICE.get())));
     }
 }

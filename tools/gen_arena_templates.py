@@ -25,10 +25,11 @@ import os
 import struct
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# 1.21.1 uses the plural `structures` data-pack directory.
 OUT_DIR = os.path.join(ROOT, "common", "src", "main", "resources",
-                       "data", "divine_encounters", "structure")
+                       "data", "divine_encounters", "structures")
 
-# 1.21.1
+# 1.21.1. Keep generated templates aligned with the version that will load them.
 DATA_VERSION = 3955
 
 # --- minimal NBT writer -------------------------------------------------------------------
@@ -119,6 +120,10 @@ class Builder:
         self.taken = set()
         self._entry_at = {}
         self.marker_positions = set()
+        # What was placed where, by name. Needed by any check that cares which *material* ended up
+        # somewhere rather than only whether something did — verifying a shell is granite all the way
+        # round, or that nothing but soil sits in the buried course of a tree.
+        self.name_at = {}
 
     def state(self, name, properties=None):
         key = (name, tuple(sorted((properties or {}).items())))
@@ -135,6 +140,7 @@ class Builder:
         self.taken.add((x, y, z))
         entry = block_entry((x, y, z), self.state(name, properties))
         self._entry_at[(x, y, z)] = entry
+        self.name_at[(x, y, z)] = name
         self.blocks.append(entry)
 
     def marker(self, x, y, z, metadata):
@@ -360,6 +366,10 @@ def verify_ring_continuity(builder, cx, cz, levels, radius, label):
     print("  seal check ok:", label, "- %d rays x %d levels, no gaps" % (rays, len(levels)))
 
 
-build_cage()
-build_tower()
-print("templates written to", OUT_DIR)
+if __name__ == "__main__":
+    # Guarded so the writer and Builder above can be imported by sibling generators (see
+    # gen_war_arena.py) without the import overwriting two templates that may have been edited in
+    # game since they were last generated.
+    build_cage()
+    build_tower()
+    print("templates written to", OUT_DIR)

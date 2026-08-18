@@ -73,6 +73,10 @@ public final class AttackVisuals {
                 .scatter(0.13f)
                 .speed(0.05f)
                 .edge(ParticleProfile.EdgeAccent.crackle(() -> ParticleTypes.ELECTRIC_SPARK, 5))
+                // Every attack disturbs ground it passes through, so this is a default rather than
+                // something each profile opts into. It costs nothing on an attack that never meets
+                // the floor: no contact, no particles.
+                .ground(ParticleProfile.GroundContact.scrape(3))
                 .build();
     }
 
@@ -95,6 +99,9 @@ public final class AttackVisuals {
                 // enough to bury the crescent it is riding.
                 .edge(ParticleProfile.EdgeAccent.crackle(() -> ParticleTypes.ELECTRIC_SPARK,
                         Math.max(10, count / 2)))
+                // A cut that crosses the floor throws it. Scaled off the same count as everything
+                // else here, so a bigger sweep disturbs more ground without a second number to tune.
+                .ground(ParticleProfile.GroundContact.scrape(Math.max(2, count / 10)))
                 .build();
     }
 
@@ -113,6 +120,8 @@ public final class AttackVisuals {
                 // crackle is tighter and denser than a sweep's despite the lower count.
                 .edge(ParticleProfile.EdgeAccent.crackle(() -> ParticleTypes.ELECTRIC_SPARK,
                         Math.max(7, count / 3)))
+                // A lance has one contact point rather than an edge's worth, so it probes less.
+                .ground(ParticleProfile.GroundContact.scrape(2))
                 .build();
     }
 
@@ -129,6 +138,9 @@ public final class AttackVisuals {
                 // The advancing front of a charge is the whole attack, so it gets the heaviest
                 // crackle of any profile here.
                 .edge(ParticleProfile.EdgeAccent.crackle(() -> ParticleTypes.ELECTRIC_SPARK, 12))
+                // A charge re-emits its whole trail every tick, so this ploughs a continuous furrow
+                // rather than marking single strikes.
+                .ground(ParticleProfile.GroundContact.plough(3))
                 .build();
     }
 
@@ -141,6 +153,9 @@ public final class AttackVisuals {
                 .scatter(0.24f)
                 .speed(0.1f)
                 .edge(ParticleProfile.EdgeAccent.crackle(() -> ParticleTypes.ELECTRIC_SPARK, 14))
+                // A radial sweeps s through the full circle, so its contacts land all the way round
+                // the shockwave: the ring of dust is where it meets the floor. Worth the extra probes.
+                .ground(ParticleProfile.GroundContact.plough(10))
                 .build();
     }
 
@@ -214,6 +229,9 @@ public final class AttackVisuals {
                 .speed(0.06f)
                 .edge(ParticleProfile.EdgeAccent.drift(() -> ParticleTypes.SOUL,
                         Math.max(3, count / 8)))
+                // Malice's own particles are deliberately faint; the ground she tears up is not, and
+                // it is the same dust War throws because it belongs to the floor, not to either boss.
+                .ground(ParticleProfile.GroundContact.scrape(Math.max(2, count / 10)))
                 .build();
     }
 
@@ -229,6 +247,7 @@ public final class AttackVisuals {
                 .speed(0.17f)
                 .edge(ParticleProfile.EdgeAccent.drift(() -> ParticleTypes.WITCH,
                         Math.max(3, count / 7)))
+                .ground(ParticleProfile.GroundContact.scrape(2))
                 .build();
     }
 

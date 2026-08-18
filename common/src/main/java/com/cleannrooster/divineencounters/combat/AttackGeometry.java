@@ -176,6 +176,34 @@ public final class AttackGeometry {
         return def.verticalExtent() * 0.5 * frame.scale();
     }
 
+    /// A point on the low face of the damage volume, `bite` of the way down from the drawn surface.
+    ///
+    /// {@link #surfacePoint} is a zero-thickness sheet — the thing the ribbon draws — but the volume
+    /// that hurts is that sheet given {@link #halfThickness} in the plane normal. This returns the
+    /// bottom of it, which is what meets the floor first and therefore what any world contact should
+    /// be measured against.
+    ///
+    /// The offset follows the plane normal rather than straight down, so it stays a property of the
+    /// swing rather than of the world. That falls out correctly across the shapes on its own: a
+    /// horizontal sweep's normal points up, so its low face hangs a full half-thickness below the
+    /// ribbon and can reach ground the ribbon sails over; a steep vertical cleave's normal is nearly
+    /// horizontal, so its low face sits almost on the ribbon — which is right, because a cleave is
+    /// thin in the vertical and it is the arc itself that plunges floorward.
+    ///
+    /// @param bite 0 for the drawn surface, 1 for the full low edge of the damage volume
+    public static Vec3 lowerSurfacePoint(DirectionalAttack def, AttackFrame frame,
+                                         float s, float t, float bite) {
+        var point = surfacePoint(def, frame, s, t);
+        if (bite <= 0.0f) {
+            return point;
+        }
+        var normal = planeNormal(def, frame);
+        // Whichever end of the thickness axis is the lower one. A normal lying flat has no low end
+        // worth speaking of, and the scale below takes it to nothing on its own.
+        var descending = normal.y > 0.0 ? normal.scale(-1.0) : normal;
+        return point.add(descending.scale(halfThickness(def, frame) * Mth.clamp(bite, 0.0f, 1.0f)));
+    }
+
     /// In-plane lateral axis for this attack: the direction positive swing angles point toward. Every
     /// caller — hit tests, ribbon, particles — goes through here so the plane can never be resolved two
     /// different ways.
