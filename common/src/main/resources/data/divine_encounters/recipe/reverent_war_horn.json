@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": ["PC ", "PGC", " PP"],
+  "key": {
+    "P": {"item": "divine_encounters:reverent_porcelain_fragment"},
+    "C": {"item": "minecraft:copper_ingot"},
+    "G": {"item": "minecraft:goat_horn"}
+  },
+  "result": {"id": "divine_encounters:reverent_war_horn", "count": 1}
+}

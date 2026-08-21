@@ -716,7 +716,7 @@
 		},
 		"animation.visage_of_malice.recover": {
 			"loop": true,
-			"animation_length": 0.8,
+			"animation_length": 0.7917,
 			"bones": {
 				"root": {
 					"position": {
@@ -1055,7 +1055,7 @@
 			}
 		},
 		"animation.visage_of_malice.hooking_swipe": {
-			"animation_length": 1.1,
+			"animation_length": 1.0833,
 			"bones": {
 				"root": {
 					"position": {
@@ -1412,7 +1412,7 @@
 			}
 		},
 		"animation.visage_of_malice.backhand": {
-			"animation_length": 1.55,
+			"animation_length": 1.5417,
 			"bones": {
 				"root": {
 					"position": {
@@ -1529,7 +1529,7 @@
 							"lerp_mode": "catmullrom"
 						},
 						"0.25": {
-							"post": [-67.2484, 96.6469, 24.8652],
+							"post": [-67.2484, 103.6669, 26.9452],
 							"lerp_mode": "catmullrom"
 						},
 						"0.4583": {
@@ -1773,7 +1773,7 @@
 			}
 		},
 		"animation.visage_of_malice.crescent_of_spite": {
-			"animation_length": 2.8,
+			"animation_length": 2.7917,
 			"bones": {
 				"root": {
 					"position": {
@@ -3201,7 +3201,7 @@
 			}
 		},
 		"animation.visage_of_malice.low_pounce": {
-			"animation_length": 1.1,
+			"animation_length": 1.0833,
 			"bones": {
 				"root": {
 					"position": {
@@ -3562,7 +3562,7 @@
 			}
 		},
 		"animation.visage_of_malice.grudge": {
-			"animation_length": 0.85,
+			"animation_length": 0.8333,
 			"bones": {
 				"root": {
 					"position": {
@@ -3931,7 +3931,7 @@
 			}
 		},
 		"animation.visage_of_malice.manifest": {
-			"animation_length": 0.7,
+			"animation_length": 0.7083,
 			"bones": {
 				"root": {
 					"position": {
@@ -4300,7 +4300,7 @@
 			}
 		},
 		"animation.visage_of_malice.black_sweep": {
-			"animation_length": 2.4,
+			"animation_length": 2.4167,
 			"bones": {
 				"root": {
 					"position": {

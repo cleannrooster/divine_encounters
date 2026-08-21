@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "com.cleannrooster.divineencounters.fabric.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["UnseenPlayerRenderMixin", "UnseenEquipmentLayerMixin", "UnseenFirstPersonMixin"],
+  "injectors": {"defaultRequire": 1}
+}

@@ -33,6 +33,10 @@ public final class ModCreativeTabs {
                 () -> new ItemStack(ModItems.OMEN_OF_WAR.get()),
                 () -> new ItemStack(ModItems.OMEN_OF_MALICE.get()),
                 () -> new ItemStack(ModItems.VESSEL_OF_WAR.get()),
-                () -> new ItemStack(ModItems.VESSEL_OF_MALICE.get())));
+                () -> new ItemStack(ModItems.VESSEL_OF_MALICE.get()),
+                () -> new ItemStack(ModItems.MALICIOUS_ANTLER_FRAGMENT.get()),
+                () -> new ItemStack(ModItems.REVERENT_PORCELAIN_FRAGMENT.get()),
+                () -> new ItemStack(ModItems.MALICIOUS_GLOCKENSPIEL.get()),
+                () -> new ItemStack(ModItems.REVERENT_WAR_HORN.get())));
     }
 }

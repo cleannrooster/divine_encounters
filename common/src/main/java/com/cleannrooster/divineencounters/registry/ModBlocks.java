@@ -4,6 +4,7 @@ import com.cleannrooster.divineencounters.DivineEncounters;
 import com.cleannrooster.divineencounters.encounter.vessel.DivineVessels;
 import com.cleannrooster.divineencounters.encounter.vessel.SummoningVesselBlock;
 import com.cleannrooster.divineencounters.encounter.vessel.VesselSummon;
+import com.cleannrooster.divineencounters.blessing.MaliciousGlockenspielBlock;
 import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.RegistrySupplier;
 import net.minecraft.core.registries.Registries;
@@ -33,6 +34,11 @@ public final class ModBlocks {
             BLOCKS.register("vessel_of_malice",
                     () -> new SummoningVesselBlock(DivineVessels.MALICE,
                             vesselProperties(MapColor.COLOR_BLACK)));
+
+    public static final RegistrySupplier<Block> MALICIOUS_GLOCKENSPIEL =
+            BLOCKS.register("malicious_glockenspiel", () -> new MaliciousGlockenspielBlock(
+                    BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_PURPLE)
+                            .strength(2.0f).sound(SoundType.METAL).noOcclusion()));
 
     private ModBlocks() {
     }

@@ -4,11 +4,12 @@ import com.cleannrooster.divineencounters.DivineEncounters;
 import com.cleannrooster.divineencounters.omen.DivineOmens;
 import com.cleannrooster.divineencounters.omen.OmenItem;
 import com.cleannrooster.divineencounters.platform.PlatformHelper;
+import com.cleannrooster.divineencounters.blessing.WarHornItem;
 import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.RegistrySupplier;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.BlockItem;
 
 public final class ModItems {
     public static final DeferredRegister<Item> ITEMS =
@@ -47,6 +48,17 @@ public final class ModItems {
             ITEMS.register("vessel_of_malice",
                     () -> new BlockItem(ModBlocks.VESSEL_OF_MALICE.get(),
                             new Item.Properties().rarity(net.minecraft.world.item.Rarity.RARE)));
+
+    public static final RegistrySupplier<Item> MALICIOUS_ANTLER_FRAGMENT =
+            ITEMS.register("malicious_antler_fragment", () -> new Item(new Item.Properties()));
+    public static final RegistrySupplier<Item> REVERENT_PORCELAIN_FRAGMENT =
+            ITEMS.register("reverent_porcelain_fragment", () -> new Item(new Item.Properties()));
+    public static final RegistrySupplier<Item> MALICIOUS_GLOCKENSPIEL =
+            ITEMS.register("malicious_glockenspiel", () -> new BlockItem(
+                    ModBlocks.MALICIOUS_GLOCKENSPIEL.get(), new Item.Properties().stacksTo(1)));
+    public static final RegistrySupplier<Item> REVERENT_WAR_HORN =
+            ITEMS.register("reverent_war_horn", () -> new WarHornItem(
+                    new Item.Properties().stacksTo(1).rarity(net.minecraft.world.item.Rarity.RARE)));
 
     private ModItems() {
     }

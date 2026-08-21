@@ -68,5 +68,13 @@
   "vessel.divine_encounters.war.probe": "The clay is warm.",
   "vessel.divine_encounters.malice.probe": "Looking at its glaze makes you uneasy.",
   "vessel.divine_encounters.war.shattered": "The vessel breaks, and the visage it was holding is let out.",
-  "vessel.divine_encounters.malice.shattered": "The vessel breaks, and the visage it was holding is let out."
+  "vessel.divine_encounters.malice.shattered": "The vessel breaks, and the visage it was holding is let out.",
+  "item.divine_encounters.malicious_antler_fragment": "Malicious Antler Fragment",
+  "item.divine_encounters.reverent_porcelain_fragment": "Reverent Porcelain Fragment",
+  "block.divine_encounters.malicious_glockenspiel": "Malicious Glockenspiel",
+  "item.divine_encounters.malicious_glockenspiel": "Malicious Glockenspiel",
+  "item.divine_encounters.reverent_war_horn": "Reverent War Horn",
+  "effect.divine_encounters.unseen_malice": "Unseen Malice",
+  "effect.divine_encounters.call_to_war": "Call to War",
+  "effect.divine_encounters.warpath": "Warpath"
 }

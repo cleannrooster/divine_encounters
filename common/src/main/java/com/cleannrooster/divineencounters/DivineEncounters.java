@@ -16,6 +16,9 @@ import com.cleannrooster.divineencounters.registry.ModEntities;
 import com.cleannrooster.divineencounters.registry.ModItems;
 import com.cleannrooster.divineencounters.registry.ModParticles;
 import com.cleannrooster.divineencounters.registry.ModSounds;
+import com.cleannrooster.divineencounters.registry.ModBlocks;
+import com.cleannrooster.divineencounters.registry.ModEffects;
+import com.cleannrooster.divineencounters.blessing.DivineBlessings;
 import net.minecraft.resources.ResourceLocation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -48,6 +51,7 @@ public final class DivineEncounters {
         // Blocks before items: the vessels' BlockItems ask ModBlocks for their block.
         ModBlocks.BLOCKS.register();
         ModItems.ITEMS.register();
+        ModEffects.EFFECTS.register();
         ModParticles.PARTICLE_TYPES.register();
         ModSounds.SOUND_EVENTS.register();
         ModCreativeTabs.TABS.register();
@@ -72,6 +76,7 @@ public final class DivineEncounters {
         // forest, each holding a vessel that releases its boss when broken — needs no code at all.
         // Both are jigsaw structures declared in data; see the worldgen.DivineWorldgen javadoc.
         // Independent of the omen pipeline: nothing there manifests or retracts anything.
+        DivineBlessings.register();
 
         // Write the config back once everything has had a chance to declare itself.
         //

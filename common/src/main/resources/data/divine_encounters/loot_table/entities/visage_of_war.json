@@ -3,6 +3,14 @@
   "pools": [
     {
       "rolls": 1,
+      "entries": [{
+        "type": "minecraft:item",
+        "name": "divine_encounters:reverent_porcelain_fragment",
+        "functions": [{"function": "minecraft:set_count", "count": {"type": "minecraft:uniform", "min": 3.0, "max": 5.0}}]
+      }]
+    },
+    {
+      "rolls": 1,
       "entries": [
         {
           "type": "minecraft:item",

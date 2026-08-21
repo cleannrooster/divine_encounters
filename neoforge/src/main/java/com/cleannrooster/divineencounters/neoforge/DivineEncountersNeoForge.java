@@ -26,6 +26,7 @@ public final class DivineEncountersNeoForge {
         if (FMLEnvironment.dist == Dist.CLIENT) {
             DivineEncountersClient.init();
             SlashRenderHook.register();
+            UnseenPlayerRenderHook.register();
         }
     }
 }

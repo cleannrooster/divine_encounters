@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": ["AMA", "CNC", "CCC"],
+  "key": {
+    "A": {"item": "divine_encounters:malicious_antler_fragment"},
+    "M": {"item": "minecraft:amethyst_shard"},
+    "C": {"item": "minecraft:copper_ingot"},
+    "N": {"item": "minecraft:note_block"}
+  },
+  "result": {"id": "divine_encounters:malicious_glockenspiel", "count": 1}
+}

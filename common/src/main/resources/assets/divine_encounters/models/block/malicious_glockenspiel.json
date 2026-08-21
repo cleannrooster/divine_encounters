@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "divine_encounters:block/malicious_glockenspiel",
+    "side": "minecraft:block/copper_block"
+  }
+}
