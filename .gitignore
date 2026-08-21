@@ -9,3 +9,4 @@ run/
 *.iws
 .DS_Store
 tools
+.worktrees/1.20.1/
