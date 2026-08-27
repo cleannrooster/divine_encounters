@@ -1,5 +1,6 @@
 package com.cleannrooster.divineencounters.content.malice.ai;
 
+import com.cleannrooster.divineencounters.blueprint.TerrainClearance;
 import com.cleannrooster.divineencounters.combat.AttackFrame;
 import com.cleannrooster.divineencounters.combat.AttackPhase;
 import com.cleannrooster.divineencounters.combat.DirectionalAttack;
@@ -160,7 +161,19 @@ public final class MaliceController {
     private int grudgeTimer;
 
     /// The attack queued to fire the moment a requested manifestation finishes arriving.
+    /// Ticks to wait before measuring the terrain again after it refused everything.
+    ///
+    /// Without this the decision re-runs every tick for as long as a player stands in a bad spot,
+    /// and each one samples every candidate attack at every candidate aim. Three measurements a
+    /// second is plenty to notice them stepping back into the open, and it reads as deliberation
+    /// rather than as a boss vibrating in a doorway.
+    private static final int TERRAIN_RETRY_GAP = 6;
+
     private @Nullable DirectionalAttack pendingAmbush;
+    /// How long terrain has been refusing its attacks. See {@link TerrainClearance}.
+    private final TerrainClearance.Patience patience = new TerrainClearance.Patience();
+    /// The aim the chosen attack was measured at, applied at commit.
+    private final Map<DirectionalAttack, Float> terrainAims = new LinkedHashMap<>();
 
     /// The one-time No Witness movement, once it has begun.
     private @Nullable NoWitnessSequence noWitness;
@@ -522,7 +535,7 @@ public final class MaliceController {
         if (angle > 110.0f) {
             weight(weights, MaliceAttacks.RAKING_BACKHAND, 5.0);
             applyHistoryPenalty(weights);
-            return pickWeighted(weights);
+            return narrowByTerrain(weights);
         }
         if (angle > FRONTAL_CONE) {
             return null;
@@ -544,8 +557,29 @@ public final class MaliceController {
         } else {
             weight(weights, MaliceAttacks.HORN_RUSH, 2.5);
             weight(weights, MaliceAttacks.GRUDGE, 1.5);
+            weight(weights, MaliceAttacks.SPITE_BOLT, 1.8);
         }
         applyHistoryPenalty(weights);
+        return narrowByTerrain(weights);
+    }
+
+    /// Terrain has the last word: attacks that would land mostly inside something lose their
+    /// weight, each survivor is measured at the shallowest aim that keeps it out of the floor, and
+    /// if nothing fits it declines this cycle and keeps stalking -- which is what makes a thicket
+    /// or a doorway somewhere worth standing.
+    private @Nullable DirectionalAttack narrowByTerrain(Map<DirectionalAttack, Double> weights) {
+        var aims = TerrainClearance.narrow(this.malice, weights, this.patience);
+        if (aims == null) {
+            // What the bolt is for: it goes over the thing its claws cannot reach through.
+            if (available(MaliceAttacks.SPITE_BOLT)) {
+                this.terrainAims.clear();
+                return MaliceAttacks.SPITE_BOLT;
+            }
+            this.attackGap = TERRAIN_RETRY_GAP;
+            return null;
+        }
+        this.terrainAims.clear();
+        this.terrainAims.putAll(aims);
         return pickWeighted(weights);
     }
 
@@ -593,6 +627,11 @@ public final class MaliceController {
         if (this.malice.isEmbeddedInTrunk()) {
             return;
         }
+        // The aim this attack was measured against terrain at, if it was measured at all.
+        var aim = this.terrainAims.get(attack);
+        if (aim != null) {
+            this.malice.commitAttackPitch(aim);
+        }
         this.cooldowns.put(attack.id(), cooldownFor(attack));
         remember(attack);
         this.attackGap = ATTACK_GAP;
@@ -626,6 +665,8 @@ public final class MaliceController {
             case "grudge" -> 160;
             case "crescent_of_spite" -> 170;
             case "pounce_strike" -> 150;
+            // Long. The bolt answers cover; it is not a way to fight at range.
+            case "spite_bolt" -> 150;
             default -> 40;
         };
     }

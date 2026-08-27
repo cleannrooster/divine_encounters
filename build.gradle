@@ -10,6 +10,42 @@ architectury {
     minecraft = project.minecraft_version
 }
 
+// Boss Blueprint API is republished from the checkout next door under a version that never changes,
+// and two caches sit between that and this build: Gradle's module cache, and Loom's own copy of the
+// jar remapped into this project's namespace. Neither `changing = true` nor a zero-second cache
+// window reliably invalidates the second one for a fixed version resolved out of mavenLocal, so the
+// remapped copy can sit there for hours while the source moves on.
+//
+// The failure is nasty because it is silent and it lies: the mod compiles and runs against an older
+// API, and the errors read as though the API were missing methods it plainly has, or as though a bug
+// that was fixed an hour ago had come back. It cost a debugging session already.
+//
+// Compare timestamps and drop the stale copy, at configuration time -- Loom resolves during
+// configuration, so an execution-phase task would only ever fix the *next* build.
+def blueprintGroupPath = 'com/cleannrooster/bossblueprint'
+def publishedBlueprint = file("${System.properties['user.home']}/.m2/repository/${blueprintGroupPath}")
+def remappedBlueprint = file("${rootDir}/.gradle/loom-cache/remapped_mods/remapped/${blueprintGroupPath}")
+
+if (publishedBlueprint.directory && remappedBlueprint.directory) {
+    def newest = { File root ->
+        def latest = 0L
+        root.eachFileRecurse { File candidate ->
+            if (candidate.file && candidate.name.endsWith('.jar')) {
+                latest = Math.max(latest, candidate.lastModified())
+            }
+        }
+        latest
+    }
+    def publishedAt = newest(publishedBlueprint)
+    def remappedAt = newest(remappedBlueprint)
+    if (publishedAt > remappedAt) {
+        logger.lifecycle('Boss Blueprint API was republished since it was last remapped '
+                + '({} newer than {}); dropping the stale remap so this build sees it.',
+                new Date(publishedAt).format('HH:mm:ss'), new Date(remappedAt).format('HH:mm:ss'))
+        delete(remappedBlueprint)
+    }
+}
+
 allprojects {
     group = rootProject.maven_group
     version = rootProject.mod_version
@@ -26,6 +62,12 @@ subprojects {
     version = rootProject.mod_version + "+${rootProject.minecraft_version}"
 
     repositories {
+        // Boss Blueprint API is a sibling checkout published with `publishToMavenLocal`, so the local
+        // repository is the only place that serves it. Scoped to its group on purpose: an unscoped
+        // mavenLocal() silently shadows every other dependency with whatever stale copy ~/.m2 holds.
+        mavenLocal {
+            content { includeGroup 'com.cleannrooster.bossblueprint' }
+        }
         maven { url = 'https://maven.architectury.dev/' }
         maven { url = 'https://maven.neoforged.net/releases/' }
         maven {
@@ -46,6 +88,17 @@ subprojects {
         mappings loom.layered {
             officialMojangMappings()
             parchment("org.parchmentmc.data:parchment-${rootProject.minecraft_version}:${rootProject.parchment_version}@zip")
+        }
+    }
+
+    // Boss Blueprint API is republished under the same version every time it is rebuilt next door,
+    // and Gradle caches fixed-version modules -- which silently compiles this mod against a jar that
+    // is hours old, with errors that look like the API is missing methods it plainly has. Treat it
+    // as changing and never cache it.
+    configurations.configureEach {
+        resolutionStrategy {
+            cacheChangingModulesFor 0, 'seconds'
+            cacheDynamicVersionsFor 0, 'seconds'
         }
     }
 

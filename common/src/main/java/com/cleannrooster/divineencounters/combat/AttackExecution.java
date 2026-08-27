@@ -1,44 +1,67 @@
 package com.cleannrooster.divineencounters.combat;
 
-import com.cleannrooster.divineencounters.combat.net.AttackNetwork;
+import com.cleannrooster.bossblueprint.api.datapack.DatapackAttackDefinition;
+import com.cleannrooster.bossblueprint.api.datapack.DatapackAttackExecutions;
+import com.cleannrooster.bossblueprint.api.geometry.AttackAnchor;
+import com.cleannrooster.divineencounters.DivineEncounters;
+import com.cleannrooster.divineencounters.blueprint.BlueprintAttacks;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.HashMap;
-import java.util.Map;
+import java.util.UUID;
 import java.util.function.Predicate;
 
 /// One running swing. Server-side only.
 ///
-/// This is where the centralisation actually happens: the phase timing, the hit detection, the damage and
-/// knockback, the sound cues, the attacker's advance, the tracking clamp and the client visual dispatch
-/// are all driven from the {@link DirectionalAttack} definition here — once — for every attack in the
-/// game. A boss's AI decides *which* attack and *when*; it never writes any of this again.
+/// A boss's AI decides *which* attack and *when*. Everything after that is here, and it is split in
+/// two along a line worth stating outright:
+///
+/// **Boss Blueprint API owns the attack's space.** The moment a swing commits, this class hands the
+/// resolved geometry to `DatapackAttackExecutions` and the API owns the danger volume, the wind-up
+/// telegraph, the slash, and which victims are claimed in what order. There is no second hit test
+/// here to disagree with the one the player is looking at — the drawn shape and the dangerous shape
+/// are the same object, on the API's side of the line, which is the property the whole thing exists
+/// for.
+///
+/// **This class owns what happens to a victim, and to the attacker.** Phase timing for sounds and
+/// animation, the advance and the lift, the tracking clamp, damage, armour pierce, directional
+/// knockback, the impact cue, the room's reaction, and the definition's lifecycle hooks. None of
+/// that is the API's business and none of it moved.
+///
+/// ### The two clocks
+///
+/// The phase machine below still runs, because sounds, animation and motion need it a tick earlier
+/// than the API's own clock could deliver it: the mod ticks inside the entity's AI step, the API at
+/// the end of the server tick. Both are driven from the same authored `AttackTiming`, so they cannot
+/// drift — the swing cue leads first contact by one tick, which is the direction that sounds right
+/// anyway.
 public final class AttackExecution {
     private final DirectionalAttack definition;
     private final LivingEntity attacker;
     private final Predicate<LivingEntity> targetFilter;
+    private final boolean positional;
     private AttackFrame frame;
 
     private AttackPhase phase = AttackPhase.WINDUP;
     private int phaseTick;
     private int totalTick;
 
-    /// Victims already hit this execution, mapped to the tick they were last hit (for multi-hit attacks).
-    private final Map<Entity, Integer> hits = new HashMap<>();
-    private float previousProgress;
+    /// Handle on the blueprint execution, for cancelling it when this one is cut short.
+    private @Nullable UUID blueprint;
+    private int hitCount;
     private @Nullable Vec3 previousOrigin;
     private boolean impactSoundPlayed;
 
     AttackExecution(DirectionalAttack definition, LivingEntity attacker, AttackFrame frame,
-                    Predicate<LivingEntity> targetFilter) {
+                    Predicate<LivingEntity> targetFilter, boolean positional) {
         this.definition = definition;
         this.attacker = attacker;
         this.frame = frame;
         this.targetFilter = targetFilter;
+        this.positional = positional;
     }
 
     // --- accessors -------------------------------------------------------------------------------
@@ -69,7 +92,7 @@ public final class AttackExecution {
 
     /// Number of entities damaged so far — handy for hooks that care whether an attack whiffed.
     public int hitCount() {
-        return this.hits.size();
+        return this.hitCount;
     }
 
     /// How far the swing has travelled, 0-1. Zero during windup, 1 once the active window closes.
@@ -114,6 +137,60 @@ public final class AttackExecution {
         this.definition.sounds().play(this.attacker.level(), this.frame.origin(),
                 this.definition.sounds().windup(), this.attacker);
         this.definition.hooks().fireStart(this);
+        startBlueprint();
+    }
+
+    /// Hands the attack to Boss Blueprint API, from the frame this swing committed at.
+    ///
+    /// Started here rather than at the first dangerous tick because the telegraph is half the
+    /// attack: the API draws its wind-up cage from the same volume it will claim with, and a
+    /// telegraph that appeared at the moment of the swing would be telling the player something
+    /// they can no longer act on.
+    private void startBlueprint() {
+        if (!(this.attacker.level() instanceof ServerLevel level) || level.getServer() == null) {
+            return;
+        }
+        DatapackAttackDefinition resolved =
+                BlueprintAttacks.resolve(this.definition, this.attacker, this.positional);
+        if (resolved == null) {
+            // Every registered attack has blueprint geometry; a missing one is a bug in the
+            // template table rather than a state to limp along in. Say so once and swing harmlessly
+            // rather than throwing from inside an entity tick.
+            DivineEncounters.LOGGER.error("No blueprint geometry for attack {}", this.definition.id());
+            return;
+        }
+        // start() throws when the server's execution budget is exhausted, and this is inside an
+        // entity tick. A swing that cannot be registered is better than a crashed tick.
+        if (DatapackAttackExecutions.activeCount(level.getServer())
+                >= DatapackAttackExecutions.MAX_ACTIVE_EXECUTIONS) {
+            return;
+        }
+
+        // A charge carries its volume; everything else commits where it was thrown. FROZEN_AT_COMMIT
+        // is the mode that matches this mod: the origin is derived from the creature's body, once,
+        // and then held while she advances into her own swing.
+        AttackAnchor anchor = this.definition.shape().followsAttacker()
+                ? AttackAnchor.FOLLOW_OWNER
+                : this.positional ? AttackAnchor.FIXED_POSITION : AttackAnchor.FROZEN_AT_COMMIT;
+        // Vec2 carries pitch in x and yaw in y. The frame already has the swing's yaw and pitch
+        // offsets folded in, which is how Raking Backhand's 150 degrees arrive.
+        Vec2 rotation = new Vec2(this.frame.pitch(), this.frame.yaw());
+        Vec3 position = this.positional ? this.frame.origin() : this.attacker.position();
+
+        this.blueprint = DatapackAttackExecutions.start(
+                resolved, level, this.attacker, position, rotation, anchor, this::strike, null);
+    }
+
+    /// Ends the blueprint execution early.
+    ///
+    /// The one thing a staggered boss must not do is leave its danger window running under an
+    /// animation that already stopped.
+    void abort() {
+        if (this.blueprint != null && this.attacker.level() instanceof ServerLevel level
+                && level.getServer() != null) {
+            DatapackAttackExecutions.cancel(level.getServer(), this.blueprint);
+        }
+        this.blueprint = null;
     }
 
     /// Advance one server tick. Returns false once the execution is done and can be dropped.
@@ -123,8 +200,9 @@ public final class AttackExecution {
         }
         this.totalTick++;
 
-        // A travelling attack re-anchors to the attacker each tick; everything else stays frozen where it
-        // committed, which is what lets the player sidestep it.
+        // A travelling attack re-anchors to the attacker each tick. The blueprint execution does
+        // its own following; this copy is what knockback, sounds and the room's reaction are
+        // measured from, so it has to keep up with her.
         if (this.definition.shape().followsAttacker()) {
             this.previousOrigin = this.frame.origin();
             this.frame = this.frame.withOrigin(this.attacker.position()
@@ -142,7 +220,6 @@ public final class AttackExecution {
             }
             case ACTIVE -> {
                 this.phaseTick++;
-                resolveActiveTick();
                 if (this.phaseTick >= this.definition.activeTicks()) {
                     enterRecovery();
                 }
@@ -165,7 +242,6 @@ public final class AttackExecution {
     private void enterActive() {
         this.phase = AttackPhase.ACTIVE;
         this.phaseTick = 0;
-        this.previousProgress = 0.0f;
         this.previousOrigin = this.frame.origin();
 
         this.definition.sounds().play(this.attacker.level(), this.frame.origin(),
@@ -173,9 +249,6 @@ public final class AttackExecution {
         // The low layer lands with the swing, not with the telegraph — the windup is tension, the
         // release is where the weight belongs.
         this.definition.sounds().playWeight(this.attacker.level(), this.frame.origin());
-        // One compact packet per swing: the id of a definition both sides already have, plus the frame.
-        // Clients rebuild the arc, the trail and the particles from that.
-        AttackNetwork.broadcastSwing(this.attacker, this.definition, this.frame);
 
         // The room reacts. Once per swing, on the first damaging tick — see ForceFeedback for why it
         // is ground dust rather than anything the boss owns.
@@ -185,11 +258,6 @@ public final class AttackExecution {
         }
 
         this.definition.hooks().fireActiveStart(this);
-
-        // Shapes that don't sweep resolve their whole volume on the first active tick.
-        if (!this.definition.shape().isSwept()) {
-            applyDamage(0.0f, 1.0f);
-        }
     }
 
     private void enterRecovery() {
@@ -200,39 +268,26 @@ public final class AttackExecution {
         this.definition.hooks().fireActiveEnd(this);
     }
 
-    private void resolveActiveTick() {
-        if (!this.definition.shape().isSwept()) {
-            // Already resolved on entry — but a travelling attack keeps sweeping as it moves.
-            if (this.definition.shape().followsAttacker()) {
-                applyDamage(0.0f, 1.0f);
-            }
-            return;
-        }
-        var progress = progress();
-        applyDamage(this.previousProgress, progress);
-        this.previousProgress = progress;
-    }
-
     // --- damage ----------------------------------------------------------------------------------
 
-    private void applyDamage(float from, float to) {
-        if (!(this.attacker.level() instanceof ServerLevel level)) {
+    /// What a blueprint claim means here.
+    ///
+    /// The API has already guaranteed the victim is alive and is not the attacker, and has already
+    /// applied the attack's repeat rule. What it deliberately leaves alone is who counts as a
+    /// target, which is a question about this mod's factions rather than about geometry.
+    private void strike(LivingEntity victim) {
+        if (!isValidTarget(victim)) {
             return;
         }
-        var bounds = AttackGeometry.bounds(this.definition, this.frame, this.previousOrigin);
-        var candidates = level.getEntitiesOfClass(LivingEntity.class, bounds, this::isValidTarget);
-        for (var victim : candidates) {
-            if (!canHitAgain(victim)) {
-                continue;
-            }
-            if (!AttackGeometry.hits(this.definition, this.frame, from, to,
-                    victim.getBoundingBox(), this.previousOrigin)) {
-                continue;
-            }
-            strike(victim);
-        }
+        this.hitCount++;
+        strikeResolved(victim);
     }
 
+    /// Whether this attack is allowed to touch a candidate at all.
+    ///
+    /// Faction, spectator status and whatever else the consuming boss cares about stay here,
+    /// deliberately: the API has no way to know that a Visage does not cleave its own kind, and it
+    /// does not pretend to.
     private boolean isValidTarget(LivingEntity candidate) {
         return candidate != this.attacker
                 && candidate.isAlive()
@@ -241,17 +296,7 @@ public final class AttackExecution {
                 && this.targetFilter.test(candidate);
     }
 
-    private boolean canHitAgain(LivingEntity victim) {
-        var last = this.hits.get(victim);
-        if (last == null) {
-            return true;
-        }
-        return this.definition.multiHit()
-                && this.totalTick - last >= this.definition.multiHitCooldown();
-    }
-
-    private void strike(LivingEntity victim) {
-        this.hits.put(victim, this.totalTick);
+    private void strikeResolved(LivingEntity victim) {
         var source = this.definition.damageSource(this.attacker);
         var landed = AttackDamage.hurt(victim, source, this.definition.damage(this.attacker),
                 this.definition.armorPierce());

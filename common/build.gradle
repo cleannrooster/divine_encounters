@@ -12,6 +12,16 @@ dependencies {
 
     // GeckoLib — compile common code against the Fabric variant for API access.
     modCompileOnly "software.bernie.geckolib:geckolib-fabric-${rootProject.minecraft_version}:${rootProject.geckolib_version}"
+
+    // Boss Blueprint API - the same trick as GeckoLib above: common compiles against the Fabric
+    // variant purely for API access, and each platform depends on its own. Non-transitive because
+    // everything used here is plain records over Minecraft types; pulling its Fabric runtime
+    // (fabric-api, architectury-fabric) onto common's compile classpath would fight the
+    // loader-neutral architectury dependency this module already has.
+    modCompileOnly("com.cleannrooster.bossblueprint:boss-blueprint-api-fabric:${rootProject.boss_blueprint_version}") {
+        transitive = false
+        changing = true
+    }
 }
 
 // Standalone check that the attack geometry still agrees with the numbers the moveset is authored
@@ -112,9 +122,31 @@ tasks.register('worldgenCheck', JavaExec) {
     mainClass = 'com.cleannrooster.divineencounters.worldgen.WorldgenCheck'
 }
 
+// The Boss Blueprint API fit study. The replicas in `blueprint/BlueprintFit` claim to be the same
+// volumes as the attacks they mirror, and a claim like that is either measured or it is decoration.
+// This puts both hit tests over the same grid and prints where they disagree - including the two
+// rows that are meant to, so the cost of the API having no swing-dynamics concept stays visible.
+tasks.register('blueprintCheck', JavaExec) {
+    description = "Measures how closely the Boss Blueprint replicas reproduce the mod's attacks."
+    // The Boss Blueprint API arrives as modCompileOnly, so it is on the compile classpath and
+    // nowhere near the test runtime one. Without the second term this compiles and then dies on
+    // NoClassDefFoundError the moment it touches a definition.
+    classpath = sourceSets.test.runtimeClasspath + sourceSets.main.compileClasspath
+    mainClass = 'com.cleannrooster.divineencounters.blueprint.BlueprintCheck'
+}
+
+// The terrain-aware attack choice. Every way it goes wrong is quiet: a boss that refuses forever can
+// be paced in a corner, one that never refuses has no counterplay in it, and an attack offered at 5%
+// clearance is a swing that visibly happens inside a wall. None of those throw.
+tasks.register('terrainCheck', JavaExec) {
+    description = 'Verifies the terrain-aware attack choice: bias, refusal, and the patience bound.'
+    classpath = sourceSets.test.runtimeClasspath + sourceSets.main.compileClasspath
+    mainClass = 'com.cleannrooster.divineencounters.blueprint.TerrainCheck'
+}
+
 tasks.register('checkAll') {
     description = 'Runs every standalone verification harness.'
-    dependsOn 'geometryCheck', 'presenceCheck', 'manifestationCheck', 'prayerCheck', 'animationCheck', 'phasingCheck', 'advancementCheck', 'tetherCheck', 'configCheck', 'soundCheck', 'worldgenCheck'
+    dependsOn 'geometryCheck', 'presenceCheck', 'manifestationCheck', 'prayerCheck', 'animationCheck', 'phasingCheck', 'advancementCheck', 'tetherCheck', 'configCheck', 'soundCheck', 'worldgenCheck', 'blueprintCheck', 'terrainCheck'
 }
 
 // The harness is a main() rather than a JUnit suite (no test framework is pulled in for one file), so

@@ -7,10 +7,14 @@ import net.minecraft.util.Mth;
 /// The rendered blade shape for an attack: a textured ribbon laid directly onto the attack's own swept
 /// surface, so what the player sees is the volume that hurts them.
 ///
-/// The renderer that consumes this ({@code client.combat.SlashRenderer}) knows nothing about any specific
-/// boss — it takes a profile plus an {@link AttackFrame} and draws the surface {@link AttackGeometry}
-/// defines. Adding a new look means a new profile; adding a new *kind* of look means one more renderer
-/// branch, not a rewrite of any AI.
+/// **Nothing reads this at runtime any more.** Boss Blueprint API draws every wind-up cage and every
+/// slash from the same geometry it claims with, which is the reason the attacks were handed over —
+/// a second renderer working from a second copy of the shape is exactly the disagreement the API
+/// exists to make impossible. The mod's own renderer, and the packet that fed it, are gone.
+///
+/// The record is kept because it is authored data rather than code: every attack still states the
+/// look it wants, and re-attaching that to the API's ribbon appearance is a smaller job than
+/// re-deriving it. Until then, editing these numbers changes nothing on screen.
 ///
 /// @param texture       ribbon texture (a soft horizontal streak; U runs along the swing, V across the blade)
 /// @param red           tint, 0-1

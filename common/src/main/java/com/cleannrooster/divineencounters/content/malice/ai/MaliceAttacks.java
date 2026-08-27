@@ -285,6 +285,47 @@ public final class MaliceAttacks {
                     .slash(SlashProfile.NONE)
                     .build()), ManifestKind.PERCH);
 
+    /// Spite's Reach. It hunches, and something dark leaves it on a high arc.
+    ///
+    /// Malice's answer to a player who has wedged themselves somewhere its claws do not fit. The
+    /// cast has a small footprint of its own; the bolt does the rest.
+    public static final DirectionalAttack SPITE_BOLT = AttackRegistry.register(
+            DirectionalAttack.builder(DivineEncounters.id("spite_bolt"), AttackShape.RADIAL_IMPACT)
+                    .swing(SwingPath.fixedSpan(360.0f))
+                    .range(1.6).innerRadius(0.0)
+                    .damage(DivineConfig.damagePercent("spite_bolt", 37.5f)).knockback(0.6, 0.18)
+                    .origin(0.0, 0.0, 0.25)
+                    .timing(21, 3, 16)
+                    .tracking(TrackingMode.REDUCED, TrackingMode.LOCKED)
+                    .animation(VisageOfMaliceEntity.ANIM_GRUDGE)
+                    .sounds(HEAVY)
+                    .particles(AttackVisuals.impactParticles(30))
+                    .slash(SlashProfile.NONE)
+                    .hooks(AttackHooks.builder()
+                            .onActiveStart(execution -> {
+                                if (execution.attacker() instanceof VisageOfMaliceEntity malice) {
+                                    malice.throwSpiteBolt();
+                                }
+                            })
+                            .build())
+                    .build());
+
+    /// Where the bolt lands. Run by the bolt itself, at the point of impact.
+    public static final DirectionalAttack SPITE_BOLT_BURST = AttackRegistry.register(
+            DirectionalAttack.builder(DivineEncounters.id("spite_bolt_burst"), AttackShape.RADIAL_IMPACT)
+                    .swing(SwingPath.fixedSpan(360.0f))
+                    .range(3.2).innerRadius(0.0)
+                    .damage(DivineConfig.damagePercent("spite_bolt_burst", 125.0f))
+                    .knockback(0.9, 0.3).armorPierce(0.2f)
+                    .origin(0.0, 0.0, 0.0)
+                    .timing(0, 3, 9)
+                    .tracking(TrackingMode.LOCKED, TrackingMode.LOCKED)
+                    .animation(VisageOfMaliceEntity.ANIM_GRUDGE)
+                    .sounds(HEAVY)
+                    .particles(AttackVisuals.impactParticles(44))
+                    .slash(SlashProfile.NONE)
+                    .build());
+
     /// Touching this class forces its constants — and therefore their registration — to initialise.
     public static void bootstrap() {
         // Intentionally empty: class initialisation is the work.

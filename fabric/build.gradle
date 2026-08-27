@@ -33,6 +33,21 @@ dependencies {
     // GeckoLib (Fabric)
     modImplementation "software.bernie.geckolib:geckolib-fabric-${rootProject.minecraft_version}:${rootProject.geckolib_version}"
 
+    // Boss Blueprint API (Fabric). Not bundled - it ships as its own mod, and the runtime that ticks
+    // every execution lives inside it.
+    //
+    // Non-transitive, and that is load-bearing rather than tidy: its POM names its own
+    // fabric-loader and Architectury versions, and letting those through silently upgrades this
+    // mod's loader on the dev runtime classpath. A newer loader brings a newer Mixin, the launcher
+    // service and the Mixin core stop agreeing, and the game dies at boot with a
+    // ClassNotFoundException for a Mixin internal -- an error that says nothing at all about the
+    // dependency that caused it. This mod pins its own loader; the API is a sibling mod at runtime,
+    // not a source of versions.
+    modImplementation("com.cleannrooster.bossblueprint:boss-blueprint-api-fabric:${rootProject.boss_blueprint_version}") {
+        transitive = false
+        changing = true
+    }
+
     // 1.21.1 is obfuscated: depend on :common's remap-transform variant and bundle it into the shadow jar.
     common(project(path: ':common', configuration: 'namedElements')) { transitive = false }
     shadowBundle project(path: ':common', configuration: 'transformProductionFabric')

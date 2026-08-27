@@ -1,6 +1,100 @@
-[08:20:33] [main/INFO]: [STDOUT]: ok:   every referenced sound exists in the vanilla registry
-[08:20:33] [main/INFO]: [STDOUT]: ok:   every sound event has a translated subtitle
-[08:20:33] [main/INFO]: [STDOUT]: ok:   every event varies between at least two sources
-[08:20:33] [main/INFO]: [STDOUT]: ok:   every sounds.json event is registered in ModSounds
-[08:20:33] [main/INFO]: [STDOUT]: ok:   every registered sound has a sounds.json entry
-[08:20:33] [main/INFO]: [STDOUT]: ALL SOUND CHECKS PASSED
+[14:24:39] [main/INFO]: [STDOUT]: ok:   war_arena structure declares every field vanilla's does
+[14:24:39] [main/INFO]: [STDOUT]: ok:   war_arena structure has no fields vanilla does not recognise
+[14:24:39] [main/INFO]: [STDOUT]: ok:   war_arena template pool declares every field vanilla's does
+[14:24:39] [main/INFO]: [STDOUT]: ok:   war_arena template pool has no fields vanilla does not recognise
+[14:24:39] [main/INFO]: [STDOUT]: ok:   dead_tree structure declares every field vanilla's does
+[14:24:39] [main/INFO]: [STDOUT]: ok:   dead_tree structure has no fields vanilla does not recognise
+[14:24:39] [main/INFO]: [STDOUT]: ok:   dead_tree template pool declares every field vanilla's does
+[14:24:39] [main/INFO]: [STDOUT]: ok:   dead_tree template pool has no fields vanilla does not recognise
+[14:24:39] [main/INFO]: [STDOUT]: ok:   war_arenas structure set declares every field vanilla's does
+[14:24:39] [main/INFO]: [STDOUT]: ok:   war_arenas structure set has no fields vanilla does not recognise
+[14:24:39] [main/INFO]: [STDOUT]: ok:   dead_trees structure set declares every field vanilla's does
+[14:24:39] [main/INFO]: [STDOUT]: ok:   dead_trees structure set has no fields vanilla does not recognise
+[14:24:39] [main/INFO]: [STDOUT]: ok:   war_arenas is not empty
+[14:24:39] [main/INFO]: [STDOUT]: ok:   war_arenas contains the structure the code names — divine_encounters:war_arena
+[14:24:39] [main/INFO]: [STDOUT]: ok:   war_arenas separation is below its spacing — 40 < 96
+[14:24:39] [main/INFO]: [STDOUT]: ok:   war_arenas stays rare — spacing 96 >= 64
+[14:24:39] [main/INFO]: [STDOUT]: ok:   divine_encounters:war_arena names a structure that exists
+[14:24:39] [main/INFO]: [STDOUT]: ok:   divine_encounters:war_arena is a jigsaw structure
+[14:24:39] [main/INFO]: [STDOUT]: ok:   divine_encounters:war_arena start pool divine_encounters:war_arena exists
+[14:24:39] [main/INFO]: [STDOUT]: ok:   template pool has elements
+[14:24:39] [main/INFO]: [STDOUT]: ok:   pool element divine_encounters:war_arena names a template that exists
+[14:24:39] [main/INFO]: [STDOUT]: ok:   divine_encounters:war_arena restricts itself to a biome tag that exists
+[14:24:39] [main/INFO]: [STDOUT]: ok:   divine_encounters:war_arena declares a terrain adaptation
+[14:24:39] [main/INFO]: [STDOUT]: ok:   divine_encounters:war_arena adapts the terrain: true (wanted true)
+[14:24:39] [main/INFO]: [STDOUT]: ok:   dead_trees is not empty
+[14:24:39] [main/INFO]: [STDOUT]: ok:   dead_trees contains the structure the code names — divine_encounters:dead_tree
+[14:24:39] [main/INFO]: [STDOUT]: ok:   dead_trees separation is below its spacing — 8 < 20
+[14:24:39] [main/INFO]: [STDOUT]: ok:   divine_encounters:dead_tree names a structure that exists
+[14:24:39] [main/INFO]: [STDOUT]: ok:   divine_encounters:dead_tree is a jigsaw structure
+[14:24:39] [main/INFO]: [STDOUT]: ok:   divine_encounters:dead_tree start pool divine_encounters:dead_tree exists
+[14:24:39] [main/INFO]: [STDOUT]: ok:   template pool has elements
+[14:24:39] [main/INFO]: [STDOUT]: ok:   pool element divine_encounters:dead_tree/gaunt names a template that exists
+[14:24:39] [main/INFO]: [STDOUT]: ok:   pool element divine_encounters:dead_tree/gnarled names a template that exists
+[14:24:39] [main/INFO]: [STDOUT]: ok:   pool element divine_encounters:dead_tree/leaning names a template that exists
+[14:24:39] [main/INFO]: [STDOUT]: ok:   pool element divine_encounters:dead_tree/broken names a template that exists
+[14:24:39] [main/INFO]: [STDOUT]: ok:   divine_encounters:dead_tree restricts itself to a biome tag that exists
+[14:24:39] [main/INFO]: [STDOUT]: ok:   divine_encounters:dead_tree declares a terrain adaptation
+[14:24:39] [main/INFO]: [STDOUT]: ok:   divine_encounters:dead_tree adapts the terrain: false (wanted false)
+[14:24:39] [main/INFO]: [STDOUT]: ok:   war_arena_sites names 6 vanilla biomes or biome tags, all of which exist
+[14:24:39] [main/INFO]: [STDOUT]: ok:   war_arena_sites does not rely only on optional entries — 6 required, 5 optional
+[14:24:39] [main/INFO]: [STDOUT]: ok:   dead_tree_sites names 5 vanilla biomes or biome tags, all of which exist
+[14:24:39] [main/INFO]: [STDOUT]: ok:   dead_tree_sites does not rely only on optional entries — 5 required, 8 optional
+[14:24:39] [main/INFO]: [STDOUT]: ok:   ModBlocks registers a block called vessel_of_war
+[14:24:39] [main/INFO]: [STDOUT]: ok:   ModItems registers a block item for vessel_of_war
+[14:24:39] [main/INFO]: [STDOUT]: ok:   vessel_of_war has a blockstate
+[14:24:39] [main/INFO]: [STDOUT]: ok:   vessel_of_war has an item model
+[14:24:39] [main/INFO]: [STDOUT]: ok:   vessel_of_war has a block model
+[14:24:39] [main/INFO]: [STDOUT]: ok:   vessel_of_war model declares textures
+[14:24:39] [main/INFO]: [STDOUT]: ok:   vessel_of_war model's textures all exist
+[14:24:39] [main/INFO]: [STDOUT]: ok:   translated: block.divine_encounters.vessel_of_war
+[14:24:39] [main/INFO]: [STDOUT]: ok:   translated: item.divine_encounters.vessel_of_war
+[14:24:39] [main/INFO]: [STDOUT]: ok:   translated: vessel.divine_encounters.war.shattered
+[14:24:39] [main/INFO]: [STDOUT]: ok:   translated: vessel.divine_encounters.war.probe
+[14:24:39] [main/INFO]: [STDOUT]: ok:   vessel_of_war arrives on the ground or in the air, never nowhere
+[14:24:39] [main/INFO]: [STDOUT]: ok:   ModBlocks registers a block called vessel_of_malice
+[14:24:39] [main/INFO]: [STDOUT]: ok:   ModItems registers a block item for vessel_of_malice
+[14:24:39] [main/INFO]: [STDOUT]: ok:   vessel_of_malice has a blockstate
+[14:24:39] [main/INFO]: [STDOUT]: ok:   vessel_of_malice has an item model
+[14:24:39] [main/INFO]: [STDOUT]: ok:   vessel_of_malice has a block model
+[14:24:39] [main/INFO]: [STDOUT]: ok:   vessel_of_malice model declares textures
+[14:24:39] [main/INFO]: [STDOUT]: ok:   vessel_of_malice model's textures all exist
+[14:24:39] [main/INFO]: [STDOUT]: ok:   translated: block.divine_encounters.vessel_of_malice
+[14:24:39] [main/INFO]: [STDOUT]: ok:   translated: item.divine_encounters.vessel_of_malice
+[14:24:39] [main/INFO]: [STDOUT]: ok:   translated: vessel.divine_encounters.malice.shattered
+[14:24:39] [main/INFO]: [STDOUT]: ok:   translated: vessel.divine_encounters.malice.probe
+[14:24:39] [main/INFO]: [STDOUT]: ok:   vessel_of_malice arrives on the ground or in the air, never nowhere
+[14:24:39] [main/INFO]: [STDOUT]: ok:   template pool has elements
+[14:24:40] [main/INFO]: [STDOUT]: ok:   the arena is at least 45 blocks across — 51x51
+[14:24:40] [main/INFO]: [STDOUT]: ok:   the arena is built from minecraft:terracotta
+[14:24:40] [main/INFO]: [STDOUT]: ok:   the arena is built from minecraft:polished_granite
+[14:24:40] [main/INFO]: [STDOUT]: ok:   the arena is built from minecraft:yellow_glazed_terracotta
+[14:24:40] [main/INFO]: [STDOUT]: ok:   exactly one Vessel of War in the template — found 1
+[14:24:40] [main/INFO]: [STDOUT]: ok:   the vessel stands at the centre of the arena — (25,25) against (25,25)
+[14:24:40] [main/INFO]: [STDOUT]: ok:   the vessel is the highest thing in the arena
+[14:24:40] [main/INFO]: [STDOUT]: ok:   streaks converge on the centre — 344 glazed blocks
+[14:24:40] [main/INFO]: [STDOUT]: ok:   the granite casing does not cover the fighting surface — 0 granite blocks inside the rim
+[14:24:40] [main/INFO]: [STDOUT]: ok:   the arena is open to the sky — 0 blocks above the floor away from the altar
+[14:24:40] [main/INFO]: [STDOUT]: ok:   template pool has elements
+[14:24:40] [main/INFO]: [STDOUT]: ok:   there are several dead tree variants — 4
+[14:24:40] [main/INFO]: [STDOUT]: ok:   dead_tree/gaunt carries exactly one Vessel of Malice — found 1
+[14:24:40] [main/INFO]: [STDOUT]: ok:   dead_tree/gaunt's vessel rests on something
+[14:24:40] [main/INFO]: [STDOUT]: ok:   dead_tree/gaunt's vessel is reachable from the ground — y=5
+[14:24:40] [main/INFO]: [STDOUT]: ok:   dead_tree/gaunt's buried course is soil only
+[14:24:40] [main/INFO]: [STDOUT]: ok:   dead_tree/gaunt's trunk is continuous from the ground up
+[14:24:40] [main/INFO]: [STDOUT]: ok:   dead_tree/gnarled carries exactly one Vessel of Malice — found 1
+[14:24:40] [main/INFO]: [STDOUT]: ok:   dead_tree/gnarled's vessel rests on something
+[14:24:40] [main/INFO]: [STDOUT]: ok:   dead_tree/gnarled's vessel is reachable from the ground — y=4
+[14:24:40] [main/INFO]: [STDOUT]: ok:   dead_tree/gnarled's buried course is soil only
+[14:24:40] [main/INFO]: [STDOUT]: ok:   dead_tree/gnarled's trunk is continuous from the ground up
+[14:24:40] [main/INFO]: [STDOUT]: ok:   dead_tree/leaning carries exactly one Vessel of Malice — found 1
+[14:24:40] [main/INFO]: [STDOUT]: ok:   dead_tree/leaning's vessel rests on something
+[14:24:40] [main/INFO]: [STDOUT]: ok:   dead_tree/leaning's vessel is reachable from the ground — y=6
+[14:24:40] [main/INFO]: [STDOUT]: ok:   dead_tree/leaning's buried course is soil only
+[14:24:40] [main/INFO]: [STDOUT]: ok:   dead_tree/leaning's trunk is continuous from the ground up
+[14:24:40] [main/INFO]: [STDOUT]: ok:   dead_tree/broken carries exactly one Vessel of Malice — found 1
+[14:24:40] [main/INFO]: [STDOUT]: ok:   dead_tree/broken's vessel rests on something
+[14:24:40] [main/INFO]: [STDOUT]: ok:   dead_tree/broken's vessel is reachable from the ground — y=3
+[14:24:40] [main/INFO]: [STDOUT]: ok:   dead_tree/broken's buried course is soil only
+[14:24:40] [main/INFO]: [STDOUT]: ok:   dead_tree/broken's trunk is continuous from the ground up
+[14:24:40] [main/INFO]: [STDOUT]: ALL WORLDGEN CHECKS PASSED

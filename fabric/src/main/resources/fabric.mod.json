@@ -25,6 +25,7 @@
     "java": ">=21",
     "architectury": "*",
     "fabric-api": "*",
-    "geckolib": ">=4.8"
+    "geckolib": ">=4.8",
+    "boss_blueprint_api": ">=0.1.0"
   }
 }

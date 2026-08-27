@@ -106,7 +106,8 @@ public final class AttackRunner {
             return false;
         }
         var frame = AttackGeometry.capture(definition, this.attacker, mirrored, rollOffset);
-        var execution = new AttackExecution(definition, this.attacker, frame, this.targetFilter);
+        var execution = new AttackExecution(
+                definition, this.attacker, frame, this.targetFilter, false);
         this.current = execution;
         if (this.animator != null) {
             this.animator.accept(definition.animation());
@@ -128,7 +129,11 @@ public final class AttackRunner {
         if (this.current != null) {
             return false;
         }
-        var execution = new AttackExecution(definition, this.attacker, frame, this.targetFilter);
+        // Positional: the frame is the caller's, not the attacker's, so the blueprint execution
+        // anchors at that world position and must not apply the attack's body-relative offset a
+        // second time.
+        var execution = new AttackExecution(
+                definition, this.attacker, frame, this.targetFilter, true);
         this.current = execution;
         if (this.animator != null) {
             this.animator.accept(definition.animation());
@@ -138,7 +143,14 @@ public final class AttackRunner {
     }
 
     /// Abandon whatever is running — a stagger, a death, a phase transition cutting a swing short.
+    ///
+    /// This has to reach the blueprint execution as well as dropping the local one. A staggered boss
+    /// whose animation stopped but whose danger volume kept running is the exact failure the API
+    /// documents `cancel` for.
     public void cancel() {
+        if (this.current != null) {
+            this.current.abort();
+        }
         this.current = null;
     }
 
@@ -158,6 +170,8 @@ public final class AttackRunner {
             }
         }
         if (!execution.tick()) {
+            // Finished on its own: the blueprint execution runs itself out a tick later, which is
+            // its recovery, and cancelling here would clip the last of the visual.
             this.current = null;
         }
     }

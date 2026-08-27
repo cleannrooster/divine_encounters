@@ -40,3 +40,12 @@ type = "required"
 versionRange = "[4.8,)"
 ordering = "AFTER"
 side = "BOTH"
+
+# AFTER: the API registers its payload and particle types when it is constructed, and this mod's
+# attack definitions are built against those. Load order has to put it first.
+[[dependencies.${mod_id}]]
+modId = "boss_blueprint_api"
+type = "required"
+versionRange = "[0.1.0,)"
+ordering = "AFTER"
+side = "BOTH"

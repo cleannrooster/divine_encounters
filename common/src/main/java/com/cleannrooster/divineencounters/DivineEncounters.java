@@ -2,7 +2,6 @@ package com.cleannrooster.divineencounters;
 
 import com.cleannrooster.divineencounters.combat.DivineAttacks;
 import com.cleannrooster.divineencounters.config.DivineConfig;
-import com.cleannrooster.divineencounters.combat.net.AttackNetwork;
 import com.cleannrooster.divineencounters.encounter.EncounterManager;
 import com.cleannrooster.divineencounters.omen.DivineOmens;
 import com.cleannrooster.divineencounters.omen.OmenCommand;
@@ -60,7 +59,6 @@ public final class DivineEncounters {
         // Attack definitions must be registered identically on both sides: the server resolves damage from
         // them, the client rebuilds the visual from the same entry using only the id carried by the packet.
         DivineAttacks.bootstrap();
-        AttackNetwork.register();
         // Arenas and the omens that summon them. Must register before items, which reference them.
         DivineOmens.bootstrap();
         // Server-tick driver for live arenas, plus clean teardown on shutdown.

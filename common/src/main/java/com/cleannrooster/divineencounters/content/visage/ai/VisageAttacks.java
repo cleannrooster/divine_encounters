@@ -273,6 +273,145 @@ public final class VisageAttacks {
                     .slash(AttackVisuals.chargeTrail())
                     .build());
 
+    // --- Heaven's Reprisal -------------------------------------------------------------------------
+
+    /// The defining move of Divine Pursuit: three spinning 270-degree cuts, each wider than the last.
+    ///
+    /// ### Read the geometry, not the damage
+    ///
+    /// Every cut sweeps 270 degrees, so there is no outrunning it sideways -- the only gap is the
+    /// quarter behind her, and it moves as she turns. What changes between the three is the *ring*:
+    /// both radii grow, so the dangerous annulus marches outward and the safe pocket at her feet
+    /// grows with it. By the third cut there are four blocks of clear ground directly under her.
+    ///
+    /// That is the whole answer to the move, and it is the opposite of the instinct: the first cut
+    /// wants you outside it, the last one wants you inside it, and the combo is a demand that you
+    /// close the distance while she is spinning. Backing away loses to the expansion; standing
+    /// still loses to the first cut; going in is the only line that works all three times.
+    ///
+    /// ### Why it is three attacks and not one
+    ///
+    /// Each cut is its own arc with its own radii and its own danger window, which is exactly one
+    /// directional sweep each. They are chained back to back by the controller rather than selected
+    /// separately -- see `chainFor` -- so the combo commits as a unit once it starts.
+    ///
+    /// The animation is the reason the middle part looks odd. Three slashes arrive in two clips: the
+    /// wind-up clip is pure anticipation, the swings clip carries the first two cuts and then winds
+    /// up again at its own tail, and the final clip carries the third. So the opening part triggers
+    /// the wind-up clip and hands over to the swings clip as its danger window opens, the middle
+    /// part triggers nothing at all because its clip is already running, and only the last part
+    /// starts a clip of its own.
+    public static final DirectionalAttack REPRISAL_OPENING = AttackRegistry.register(
+            DirectionalAttack.builder(DivineEncounters.id("reprisal_opening"), AttackShape.HORIZONTAL_ARC)
+                    .swing(SwingPath.rightToLeft(270.0f).withDynamics(SwingDynamics.FORCEFUL))
+                    .range(4.6).innerRadius(0.9)
+                    .verticalExtent(3.0)
+                    .origin(0.0, 0.35, 0.9)
+                    .damage(DivineConfig.damagePercent("reprisal_opening", 100.0f)).knockback(0.8, 0.2)
+                    // 27 ticks of wind-up is the anticipation clip end to end; the 8 dangerous
+                    // ticks and 20 of recovery are the swing clip it hands over to, which cuts in
+                    // its opening frames and spends the rest re-cocking.
+                    .timing(27, 8, 20)
+                    .tracking(TrackingMode.MINIMAL, TrackingMode.LOCKED)
+                    .animation(VisageOfWarEntity.ANIM_TRIPLE_STRIKE_WINDUP)
+                    .sounds(HEAVY_SWING)
+                    .particles(AttackVisuals.sweepParticles(56, 3.6f))
+                    .slash(AttackVisuals.heavyCrescent())
+                    .hooks(AttackHooks.builder()
+                            .onActiveStart(execution -> {
+                                if (execution.attacker() instanceof VisageOfWarEntity visage) {
+                                    visage.beginTripleStrikeSwings();
+                                }
+                            })
+                            .build())
+                    .build());
+
+    /// The second cut. Wider, and one step further out.
+    ///
+    /// Plays the same swing clip again from the top. That clip begins and ends on the identical
+    /// cocked pose, which is what lets it run twice back to back without a seam -- and is why a
+    /// three-cut combo is authored as two swing clips.
+    public static final DirectionalAttack REPRISAL_SECOND = AttackRegistry.register(
+            DirectionalAttack.builder(DivineEncounters.id("reprisal_second"), AttackShape.HORIZONTAL_ARC)
+                    .swing(SwingPath.rightToLeft(270.0f).withDynamics(SwingDynamics.FORCEFUL))
+                    .range(6.0).innerRadius(1.6)
+                    .verticalExtent(3.2)
+                    .origin(0.0, 0.35, 0.9)
+                    .damage(DivineConfig.damagePercent("reprisal_second", 112.5f)).knockback(0.9, 0.22)
+                    // A fresh play of the same swing clip, which cuts immediately -- so no
+                    // wind-up here at all. The warning was the previous part's recovery, where the
+                    // blade visibly re-cocks.
+                    .timing(0, 8, 20)
+                    .tracking(TrackingMode.LOCKED, TrackingMode.LOCKED)
+                    .animation(VisageOfWarEntity.ANIM_TRIPLE_STRIKE_SWINGS)
+                    .sounds(HEAVY_SWING)
+                    .particles(AttackVisuals.sweepParticles(60, 3.8f))
+                    .slash(AttackVisuals.heavyCrescent())
+                    .build());
+
+    /// The last cut. The widest ring she has, and the largest safe pocket underneath it.
+    public static final DirectionalAttack REPRISAL_FINAL = AttackRegistry.register(
+            DirectionalAttack.builder(DivineEncounters.id("reprisal_final"), AttackShape.HORIZONTAL_ARC)
+                    .swing(SwingPath.rightToLeft(270.0f).withDynamics(SwingDynamics.FORCEFUL))
+                    .range(7.6).innerRadius(2.6)
+                    .verticalExtent(3.4)
+                    .origin(0.0, 0.35, 0.9)
+                    .damage(DivineConfig.damagePercent("reprisal_final", 150.0f))
+                    .knockback(1.2, 0.35).armorPierce(0.25f)
+                    // The final clip cuts in its opening frames too, then settles for the rest.
+                    .timing(0, 8, 15)
+                    .tracking(TrackingMode.LOCKED, TrackingMode.LOCKED)
+                    .animation(VisageOfWarEntity.ANIM_TRIPLE_STRIKE_FINAL)
+                    .sounds(HEAVY_SWING)
+                    .particles(AttackVisuals.sweepParticles(64, 4.0f))
+                    .slash(AttackVisuals.heavyCrescent())
+                    .build());
+
+    /// Judgment's Reach. She plants the lance and throws a mote of judgment on a high arc.
+    ///
+    /// This is the answer to a player who has found somewhere she cannot swing. The cast itself has
+    /// a small footprint at her feet — a shove for anybody who thought standing on top of her was
+    /// the safe response to it — and the bolt does the rest.
+    public static final DirectionalAttack DIVINE_BOLT = AttackRegistry.register(
+            DirectionalAttack.builder(DivineEncounters.id("divine_bolt"), AttackShape.RADIAL_IMPACT)
+                    .swing(SwingPath.fixedSpan(360.0f))
+                    .range(1.9).innerRadius(0.0)
+                    .damage(DivineConfig.damagePercent("divine_bolt", 43.75f)).knockback(0.7, 0.2)
+                    .origin(0.0, 0.0, 0.3)
+                    // The longest telegraph she has after Heaven's Divide. A ranged answer to
+                    // cover has to be readable, or hiding stops being a decision and starts being
+                    // a mistake.
+                    .timing(24, 3, 18)
+                    .tracking(TrackingMode.REDUCED, TrackingMode.LOCKED)
+                    .animation(VisageOfWarEntity.ANIM_HEAVY_CLEAVE)
+                    .sounds(HEAVY_SWING)
+                    .particles(AttackVisuals.impactParticles(34))
+                    .slash(SlashProfile.NONE)
+                    .hooks(AttackHooks.builder()
+                            .onActiveStart(execution -> {
+                                if (execution.attacker() instanceof VisageOfWarEntity visage) {
+                                    visage.throwDivineBolt();
+                                }
+                            })
+                            .build())
+                    .build());
+
+    /// Where the bolt lands. Run by the bolt itself, at the point of impact, not by her.
+    public static final DirectionalAttack DIVINE_BOLT_BURST = AttackRegistry.register(
+            DirectionalAttack.builder(DivineEncounters.id("divine_bolt_burst"), AttackShape.RADIAL_IMPACT)
+                    .swing(SwingPath.fixedSpan(360.0f))
+                    .range(3.6).innerRadius(0.0)
+                    .damage(DivineConfig.damagePercent("divine_bolt_burst", 137.5f))
+                    .knockback(1.0, 0.35).armorPierce(0.2f)
+                    .origin(0.0, 0.0, 0.0)
+                    .timing(0, 3, 10)
+                    .tracking(TrackingMode.LOCKED, TrackingMode.LOCKED)
+                    .animation(VisageOfWarEntity.ANIM_HEAVY_CLEAVE)
+                    .sounds(HEAVY_SWING)
+                    .particles(AttackVisuals.impactParticles(48))
+                    .slash(SlashProfile.NONE)
+                    .build());
+
     /// Touching this class forces its constants — and therefore their registration — to initialise.
     public static void bootstrap() {
         // Intentionally empty: class initialisation is the work.

@@ -1,5 +1,6 @@
 package com.cleannrooster.divineencounters.content.visage.ai;
 
+import com.cleannrooster.divineencounters.blueprint.TerrainClearance;
 import com.cleannrooster.divineencounters.combat.AttackPhase;
 import com.cleannrooster.divineencounters.combat.DirectionalAttack;
 import com.cleannrooster.divineencounters.combat.TrackingMode;
@@ -146,7 +147,19 @@ public final class VisageController {
     private final Map<ResourceLocation, Integer> cooldowns = new HashMap<>();
     private final Deque<DirectionalAttack> history = new ArrayDeque<>();
     private @Nullable String lastRepositionId;
+    /// Ticks to wait before measuring the terrain again after it refused everything.
+    ///
+    /// Without this the decision re-runs every tick for as long as a player stands in a bad spot,
+    /// and each one samples every candidate attack at every candidate aim. Three measurements a
+    /// second is plenty to notice them stepping back into the open, and it reads as deliberation
+    /// rather than as a boss vibrating in a doorway.
+    private static final int TERRAIN_RETRY_GAP = 6;
+
     private boolean lastActionWasReposition;
+    /// How long terrain has been refusing her attacks. See {@link TerrainClearance}.
+    private final TerrainClearance.Patience patience = new TerrainClearance.Patience();
+    /// The aim the chosen attack was measured at, applied at commit.
+    private final Map<DirectionalAttack, Float> terrainAims = new LinkedHashMap<>();
     /// How long she has sat inside the player's front arc — the main trigger for wanting a new angle.
     private int ticksInPlayerFront;
 
@@ -933,23 +946,60 @@ public final class VisageController {
             weight(weights, VisageAttacks.PRESSING_ADVANCE, 6.0);
             weight(weights, VisageAttacks.WING_SWEEP, 2.5);
             weight(weights, VisageAttacks.DESCENDING_CUT, 1.5);
+            // Point blank is inside the last cut's safe pocket, so opening the combo from here
+            // hands the player the answer for free.
         } else if (distance <= 4.2) {
             weight(weights, VisageAttacks.WING_SWEEP, 4.0);
             weight(weights, VisageAttacks.DESCENDING_CUT, 3.0);
             weight(weights, VisageAttacks.LANCE_THRUST, 1.5);
             weight(weights, VisageAttacks.SUNDERING_SWEEP, 1.2);
+            weightReprisal(weights, 5.0);
         } else if (distance <= 7.0) {
             weight(weights, VisageAttacks.LANCE_THRUST, 4.5);
             weight(weights, VisageAttacks.WING_SWEEP, 1.0);
             weight(weights, VisageAttacks.SUNDERING_SWEEP, 1.0);
             weight(weights, VisageAttacks.HEAVENS_DIVIDE, 1.4);
+            // Its best range: far enough out that the expansion has somewhere to go.
+            weightReprisal(weights, 6.5);
         } else {
             weight(weights, VisageAttacks.LANCE_THRUST, 1.5);
             weight(weights, VisageAttacks.HEAVENS_DIVIDE, 2.0);
             weight(weights, VisageAttacks.VALKYRIES_PASSAGE, 2.0);
+            // At this range the bolt is an ordinary option rather than a last resort.
+            weight(weights, VisageAttacks.DIVINE_BOLT, 1.6);
         }
         applyHistoryPenalty(weights);
+        // Terrain has the last word. Attacks that would land mostly inside a hillside lose their
+        // weight, each survivor is measured at the shallowest aim that keeps it out of the floor,
+        // and if nothing fits at all she declines this cycle and repositions instead -- which is
+        // what makes a doorway or a stairwell somewhere worth standing.
+        var aims = TerrainClearance.narrow(this.visage, weights, this.patience);
+        if (aims == null) {
+            // Terrain has taken her reach away, and this is precisely what the bolt is for: it
+            // goes over the thing she cannot swing through. Offered before she gives up the cycle,
+            // so a player in cover is answered rather than merely waited out.
+            if (available(VisageAttacks.DIVINE_BOLT)) {
+                this.terrainAims.clear();
+                return VisageAttacks.DIVINE_BOLT;
+            }
+            this.attackGap = TERRAIN_RETRY_GAP;
+            return null;
+        }
+        this.terrainAims.clear();
+        this.terrainAims.putAll(aims);
         return pickWeighted(weights);
+    }
+
+    /// Offers Heaven's Reprisal, but only in the phase it belongs to.
+    ///
+    /// Weighted heavily and cooled down hard, which is the shape the move wants: whenever it is
+    /// available she reaches for it, and it is still nowhere near the most common thing she does.
+    /// A high weight on a short cooldown would make phase two one attack; a low weight on a long
+    /// one would make it a curiosity.
+    private void weightReprisal(Map<DirectionalAttack, Double> weights, double value) {
+        if (this.visage.isDivinePursuit()) {
+            weight(weights, VisageAttacks.REPRISAL_OPENING, value);
+        }
     }
 
     private void weight(Map<DirectionalAttack, Double> weights, DirectionalAttack attack, double value) {
@@ -992,6 +1042,12 @@ public final class VisageController {
     /// Route the chosen attack into whichever state owns it. The two that are as much movement as they
     /// are damage (the charge, the dive) get their own states; everything else is a plain swing.
     private void launch(DirectionalAttack attack, LivingEntity target) {
+        // The aim this attack was measured against terrain at, if it was measured at all. Applied
+        // before anything captures a frame, because the frame is what carries it.
+        var aim = this.terrainAims.get(attack);
+        if (aim != null) {
+            this.visage.commitAttackPitch(aim);
+        }
         this.cooldowns.put(attack.id(), cooldownFor(attack));
         rememberAttack(attack);
         this.chainNext = chainFor(attack);
@@ -1038,6 +1094,15 @@ public final class VisageController {
             base = 140;
         } else if (attack == VisageAttacks.JUDGMENT_FALL_IMPACT) {
             base = 220;
+        } else if (attack == VisageAttacks.REPRISAL_OPENING) {
+            // Nearly four seconds of committed combo, so the gap between them has to be long
+            // enough that surviving one feels like an achievement rather than a rest. Phase two
+            // scales this by 0.7 like everything else, landing it around nine seconds.
+            base = 280;
+        } else if (attack == VisageAttacks.DIVINE_BOLT) {
+            // Long. The bolt is an answer to cover, not a way to fight at range: a player who has
+            // found a safe pocket should be moved out of it, not shelled out of it.
+            base = 170;
         }
         return this.visage.isDivinePursuit() ? (int) (base * 0.7) : base;
     }
@@ -1045,6 +1110,16 @@ public final class VisageController {
     /// Divine Pursuit follow-ups. Chains only fire in phase two, and only into moves whose telegraph is
     /// short enough to stay readable off the back of another attack.
     private @Nullable DirectionalAttack chainFor(DirectionalAttack attack) {
+        // Heaven's Reprisal is one move in three parts, not three moves that sometimes follow each
+        // other. It chains before the random follow-up roll and without consulting it, because a
+        // combo that drops its second cut half the time is not a combo -- it is a long wind-up
+        // followed by nothing, and the player has already committed to dodging all three.
+        if (attack == VisageAttacks.REPRISAL_OPENING) {
+            return VisageAttacks.REPRISAL_SECOND;
+        }
+        if (attack == VisageAttacks.REPRISAL_SECOND) {
+            return VisageAttacks.REPRISAL_FINAL;
+        }
         if (!this.visage.isDivinePursuit() || this.random.nextFloat() > 0.55f) {
             return null;
         }

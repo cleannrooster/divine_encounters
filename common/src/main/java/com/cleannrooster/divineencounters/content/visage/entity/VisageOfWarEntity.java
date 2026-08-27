@@ -16,10 +16,12 @@ import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
+import com.cleannrooster.divineencounters.content.bolt.BoltEntity;
 import net.minecraft.util.Mth;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityDimensions;
+import net.minecraft.world.entity.Entity.RemovalReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
@@ -74,6 +76,16 @@ public class VisageOfWarEntity extends Monster implements GeoEntity, AttackAim.A
     public static final String ANIM_AERIAL_DESCEND = "aerial_descend";
     public static final String ANIM_DIVINE_PURSUIT = "divine_pursuit";
     public static final String ANIM_RECOVER = "recover";
+
+    /// Heaven's Reprisal, in three clips.
+    ///
+    /// The shape of the move is the shape of the animation: the first clip is pure anticipation,
+    /// the second carries the opening two spinning cuts *and* winds up again at its tail, and the
+    /// third is the last cut and the settle. Two clips therefore cover three slashes, which is why
+    /// the middle part of the combo triggers nothing of its own.
+    public static final String ANIM_TRIPLE_STRIKE_WINDUP = "heavy_triple_strike_windup";
+    public static final String ANIM_TRIPLE_STRIKE_SWINGS = "heavy_triple_strike_swings";
+    public static final String ANIM_TRIPLE_STRIKE_FINAL = "heavy_triple_strike_swing_final";
 
     private static final RawAnimation HOVER = loop("hover");
     private static final RawAnimation PURSUE = loop("pursue");
@@ -141,6 +153,16 @@ public class VisageOfWarEntity extends Monster implements GeoEntity, AttackAim.A
     @Override
     public float attackPitch() {
         return this.attackPitch;
+    }
+
+    /// Commit an aim for the swing that is about to start.
+    ///
+    /// The controller has just measured this attack against the terrain and found the pitch that
+    /// keeps most of it out of the ground. The aim channel is what `AttackGeometry.capture` reads,
+    /// so writing it here is what makes that decision real -- and it is written once, at commit,
+    /// rather than eased, because the swing has already been chosen for this exact angle.
+    public void commitAttackPitch(float degrees) {
+        this.attackPitch = Mth.clamp(degrees, -AttackAim.MAX_PITCH, AttackAim.MAX_PITCH);
     }
 
     /// Ease the aim toward a target's elevation, curved and capped by {@link AttackAim}.
@@ -216,6 +238,51 @@ public class VisageOfWarEntity extends Monster implements GeoEntity, AttackAim.A
 
     public AttackRunner attacks() {
         return this.attacks;
+    }
+
+    /// Hands over from the anticipation clip to the swing clip.
+    ///
+    /// Fired from the opening part's own active-start hook, so the blade begins moving on the exact
+    /// tick its danger window opens. Every other part of the combo starts on a clip boundary and
+    /// triggers its own clip normally; only the first one has to change clip mid-attack, because
+    /// the anticipation and the cut it leads into are authored as two separate pieces.
+    public void beginTripleStrikeSwings() {
+        triggerAnim(ACTION_CONTROLLER, ANIM_TRIPLE_STRIKE_SWINGS);
+    }
+
+    /// Launches the bolt, from the hand, at whatever this boss is currently angry with.
+    ///
+    /// Called from the cast attack's own active-start hook, so it happens on the exact tick the
+    /// animation releases and cannot drift away from it.
+    ///
+    /// Aimed at the target's feet rather than its chest: the bolt detonates where it lands, and a
+    /// blast centred on the floor catches somebody crouched behind a block, which is the entire
+    /// situation this attack exists for.
+    public void throwDivineBolt() {
+        if (!(level() instanceof ServerLevel level)) {
+            return;
+        }
+        var target = getTarget();
+        if (target == null) {
+            return;
+        }
+        Vec3 from = position().add(0.0, getBbHeight() * 0.72, 0.0);
+        Vec3 landing = new Vec3(target.getX(), target.getY(), target.getZ());
+        BoltEntity.launch(level, this, from, landing, com.cleannrooster.divineencounters.content.visage.ai.VisageAttacks.DIVINE_BOLT_BURST, false);
+    }
+
+    /// A boss that stops existing mid-swing must take its danger window with it.
+    ///
+    /// The attack's volume lives in the Boss Blueprint runtime now, and that runtime has no reason
+    /// to care that the creature which started it has gone: a frozen origin keeps drawing and
+    /// keeps claiming for the rest of its authored ticks. Killed, despawned, or unloaded, the swing
+    /// ends here.
+    @Override
+    public void remove(RemovalReason reason) {
+        if (!this.level().isClientSide) {
+            this.attacks.cancel();
+        }
+        super.remove(reason);
     }
 
     public int slipDirection() {
@@ -482,6 +549,9 @@ public class VisageOfWarEntity extends Monster implements GeoEntity, AttackAim.A
 
         var action = new AnimationController<VisageOfWarEntity>(this, ACTION_CONTROLLER, 3,
                 state -> PlayState.STOP);
+        action.triggerableAnim(ANIM_TRIPLE_STRIKE_WINDUP, once(ANIM_TRIPLE_STRIKE_WINDUP))
+                .triggerableAnim(ANIM_TRIPLE_STRIKE_SWINGS, once(ANIM_TRIPLE_STRIKE_SWINGS))
+                .triggerableAnim(ANIM_TRIPLE_STRIKE_FINAL, once(ANIM_TRIPLE_STRIKE_FINAL));
         action.triggerableAnim(ANIM_THRUST, once(ANIM_THRUST))
                 .triggerableAnim(ANIM_SWEEP, once(ANIM_SWEEP))
                 .triggerableAnim(ANIM_DESCENDING_CUT, once(ANIM_DESCENDING_CUT))

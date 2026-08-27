@@ -1,6 +1,7 @@
 package com.cleannrooster.divineencounters.registry;
 
 import com.cleannrooster.divineencounters.DivineEncounters;
+import com.cleannrooster.divineencounters.content.bolt.BoltEntity;
 import com.cleannrooster.divineencounters.content.malice.entity.MaliceEchoEntity;
 import com.cleannrooster.divineencounters.content.malice.entity.VisageOfMaliceEntity;
 import com.cleannrooster.divineencounters.content.visage.entity.VisageOfWarEntity;
@@ -45,6 +46,20 @@ public final class ModEntities {
                     .updateInterval(4)
                     .noSummon()
                     .build("malice_echo"));
+
+    /// The lobbed bolt both bosses throw when terrain has taken their reach away.
+    ///
+    /// Small, unpushable, and tracked further than either boss, because a bolt is most interesting
+    /// to a player at the moment it is still a long way off and clearly coming for them.
+    public static final RegistrySupplier<EntityType<BoltEntity>> BOLT =
+            ENTITY_TYPES.register("bolt", () -> EntityType.Builder
+                    .<BoltEntity>of(BoltEntity::new, MobCategory.MISC)
+                    .sized(0.5f, 0.5f)
+                    .clientTrackingRange(24)
+                    .updateInterval(2)
+                    .fireImmune()
+                    .noSummon()
+                    .build("bolt"));
 
     private ModEntities() {
     }

@@ -32,8 +32,10 @@ import net.minecraft.world.BossEvent;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import com.cleannrooster.divineencounters.content.bolt.BoltEntity;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityDimensions;
+import net.minecraft.world.entity.Entity.RemovalReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
@@ -215,6 +217,16 @@ public class VisageOfMaliceEntity extends Monster implements GeoEntity, AttackAi
         return this.attackPitch;
     }
 
+    /// Commit an aim for the swing that is about to start.
+    ///
+    /// The controller has just measured this attack against the terrain and found the pitch that
+    /// keeps most of it out of the ground. The aim channel is what `AttackGeometry.capture` reads,
+    /// so writing it here is what makes that decision real -- and it is written once, at commit,
+    /// rather than eased, because the swing has already been chosen for this exact angle.
+    public void commitAttackPitch(float degrees) {
+        this.attackPitch = Mth.clamp(degrees, -AttackAim.MAX_PITCH, AttackAim.MAX_PITCH);
+    }
+
     /// Ease the aim toward a target's elevation, curved and capped by {@link AttackAim}.
     public void aimAt(@Nullable net.minecraft.world.entity.Entity target) {
         if (target == null) {
@@ -358,6 +370,41 @@ public class VisageOfMaliceEntity extends Monster implements GeoEntity, AttackAi
 
     public AttackRunner attacks() {
         return this.attacks;
+    }
+
+    /// Launches the bolt, from the hand, at whatever this boss is currently angry with.
+    ///
+    /// Called from the cast attack's own active-start hook, so it happens on the exact tick the
+    /// animation releases and cannot drift away from it.
+    ///
+    /// Aimed at the target's feet rather than its chest: the bolt detonates where it lands, and a
+    /// blast centred on the floor catches somebody crouched behind a block, which is the entire
+    /// situation this attack exists for.
+    public void throwSpiteBolt() {
+        if (!(level() instanceof ServerLevel level)) {
+            return;
+        }
+        var target = getTarget();
+        if (target == null) {
+            return;
+        }
+        Vec3 from = position().add(0.0, getBbHeight() * 0.68, 0.0);
+        Vec3 landing = new Vec3(target.getX(), target.getY(), target.getZ());
+        BoltEntity.launch(level, this, from, landing, com.cleannrooster.divineencounters.content.malice.ai.MaliceAttacks.SPITE_BOLT_BURST, true);
+    }
+
+    /// A boss that stops existing mid-swing must take its danger window with it.
+    ///
+    /// The attack's volume lives in the Boss Blueprint runtime now, and that runtime has no reason
+    /// to care that the creature which started it has gone: a frozen origin keeps drawing and
+    /// keeps claiming for the rest of its authored ticks. Killed, despawned, or unloaded, the swing
+    /// ends here.
+    @Override
+    public void remove(RemovalReason reason) {
+        if (!this.level().isClientSide) {
+            this.attacks.cancel();
+        }
+        super.remove(reason);
     }
 
     // --- Tether of Malice ------------------------------------------------------------------------
